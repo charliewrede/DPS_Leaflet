@@ -22,7 +22,7 @@
 
 import { MAP, PANES, LAYERS } from "./config.js";
 
-import { loadLayerData, createLayers, createOutsideMask } from "./layers.js";
+import { loadLayerData, createLayers } from "./layers.js";
 import { setUpNeighborhoodLabels } from "./labels.js";
 import {
     addStats,
@@ -47,12 +47,8 @@ const map = L.map("map", {
 L.control.zoom({ position: "topright" }).addTo(map);
 L.control.scale({ position: "bottomright", metric: false }).addTo(map);
 
-// Keep popup widths readable, and use the card look from css/styles.css
-L.Popup.mergeOptions({
-    maxWidth: MAP.popupWidth,
-    minWidth: MAP.popupWidth,
-    className: "card-popup"
-});
+// Keep popup widths readable
+L.Popup.mergeOptions({ maxWidth: MAP.popupMaxWidth });
 
 
 // ============================================================================
@@ -127,9 +123,6 @@ addAddressSearch(map, document.getElementById("search"), panel.close);
 
 loadLayerData()
     .then(function (data) {
-
-        // Fade everything outside Denver
-        createOutsideMask(data.countyBoundary).addTo(map);
 
         // "layers" holds every layer by id, e.g. layers.schools
         const layers = createLayers(data);

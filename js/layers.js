@@ -105,11 +105,7 @@ export function symbolHtml(color, shape) {
 // Attaches the layer's popup to each feature, if the layer has one.
 function popupBinder(config) {
 
-    const buildPopup = createPopupBuilder(
-        config.popup,
-        config.popupTitle || config.label,
-        config.color
-    );
+    const buildPopup = createPopupBuilder(config.popup);
 
     return function (feature, layer) {
         layer.bindPopup(buildPopup(feature), { pane: POPUP_PANE });
@@ -220,10 +216,11 @@ function createRankedPoints(config, sourceData) {
                 icon: L.divIcon({
                     className: "",
                     html:
-                        '<div class="top-school-marker" style="background:' +
-                        config.color + '">' + rank + '</div>',
-                    iconSize: [22, 22],
-                    iconAnchor: [11, 11],
+                        '<div class="top-school-marker ' + config.markerClass + '">' +
+                        '<span class="rank-number">' + rank + '</span>' +
+                        '</div>',
+                    iconSize: [18, 18],
+                    iconAnchor: [9, 9],
                     popupAnchor: [0, -11]
                 })
             });
@@ -251,32 +248,6 @@ function createSymbolPoints(config, data) {
             L.marker(latlng, { pane: "pointPane", icon: icon }),
         onEachFeature: popupBinder(config)
     });
-}
-
-// ---- The fade over everything outside Denver -------------------------------
-
-// The county boundary file also holds slivers of neighboring counties, so
-// only the polygons marked "Denver" are cut out of the mask.
-export function createOutsideMask(countyData) {
-
-    const world = [[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]];
-
-    const denverRings = countyData.features
-        .filter(feature => feature.properties.COUNTY === "Denver")
-        .flatMap(({ geometry }) =>
-            geometry.type === "Polygon"
-                ? geometry.coordinates
-                : geometry.coordinates.flat()
-        );
-
-    return L.geoJSON(
-        { type: "Polygon", coordinates: [world, ...denverRings] },
-        {
-            pane: "maskPane",
-            interactive: false,
-            style: { stroke: false, fillColor: "#ffffff", fillOpacity: 0.6 }
-        }
-    );
 }
 
 // Which builder handles which layer type.

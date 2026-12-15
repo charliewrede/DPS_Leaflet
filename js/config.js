@@ -65,18 +65,21 @@ export const MAP = {
     // hold street and place names and are drawn above the census tracts.
     basemaps: [
         {
+            id: "streets",
+            label: "Streets",
+            layers: [
+                {
+                    url: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+                    attribution: "&copy; OpenStreetMap contributors"
+                }
+            ]
+        },
+        {
             id: "light",
             label: "Light",
             layers: [
                 { url: esri("Canvas/World_Light_Gray_Base"), maxNativeZoom: 16, attribution: ESRI_CREDIT },
                 { url: esri("Canvas/World_Light_Gray_Reference"), maxNativeZoom: 16, pane: "baseLabelPane" }
-            ]
-        },
-        {
-            id: "streets",
-            label: "Streets",
-            layers: [
-                { url: esri("World_Street_Map"), attribution: ESRI_CREDIT }
             ]
         },
         {
@@ -89,13 +92,12 @@ export const MAP = {
         }
     ],
 
-    popupWidth: 290
+    popupMaxWidth: 350
 };
 
 // Panes control drawing order: a higher zIndex is drawn on top.
 // Listed here in the order they are created.
 export const PANES = [
-    { name: "maskPane",              zIndex: 250, clickThrough: true },
     { name: "censusPane",            zIndex: 300 },
     { name: "baseLabelPane",         zIndex: 460, clickThrough: true },
     { name: "neighborhoodPane",      zIndex: 500 },
@@ -163,7 +165,7 @@ export const RISK_SCALE = [
 ];
 
 // Used when a score is missing or is not a number.
-export const NO_DATA_COLOR = "#94a3b8";
+export const NO_DATA_COLOR = "#808080";
 
 // The five census tracts with the highest SVI get their own color.
 export const TOP_TRACTS = {
@@ -524,7 +526,7 @@ export const POPUPS = {
 // One entry per layer. Every entry has:
 //
 //   id       short name used to refer to the layer elsewhere in this file
-//   label    name shown in the sidebar and as the title of its popups
+//   label    name shown in the sidebar and the legend
 //   type     how it is drawn (see the list below)
 //   file     GeoJSON file in the Data folder
 //
@@ -534,10 +536,9 @@ export const POPUPS = {
 //   hover        false = no highlight when the mouse is over it
 //   group        the collapsible group it belongs to (section 6)
 //   popup        which popup from section 4 to use
-//   popupTitle   popup title, when it should differ from "label"
 //   sub          small grey text under the name in the sidebar
 //   description  which text from js/descriptions.js its "i" button opens
-//   color        color of its symbol and of the title bar of its popups
+//   color        color of its symbol ("symbolPoints" layers)
 //   style        Leaflet drawing options (outline color, weight, fill, ...)
 //   filter       function that keeps only some features of the file, e.g.
 //                only the Denver metro rows of a statewide file
@@ -566,10 +567,8 @@ export const LAYERS = [
         pane: "censusPane",
         visible: true,
         scoreField: "SVI",
-        style: { weight: 0.5, opacity: 0.8, color: "#000000", fillOpacity: 0.8 },
-        color: "#b91c1c",
+        style: { weight: 0.25, opacity: 1, color: "#000000", fillOpacity: 0.8 },
         popup: POPUPS.censusTract,
-        popupTitle: "Census Tract",
         sub: "Social Vulnerability Index (SVI) score",
         description: "svi"
     },
@@ -581,7 +580,7 @@ export const LAYERS = [
         pane: "boundaryPane",
         visible: true,
         hover: false,
-        style: { color: "#0f172a", weight: 2.5, opacity: 1, fill: false }
+        style: { color: "#000000", weight: 5, opacity: 1, fill: false }
     },
     {
         id: "neighborhoods",
@@ -591,7 +590,7 @@ export const LAYERS = [
         pane: "neighborhoodPane",
         visible: true,
         hover: false,
-        style: { color: "#3730a3", weight: 1.3, opacity: 0.75, dashArray: "7 5", fill: false },
+        style: { color: "#000000", weight: 2, opacity: 1, fill: false },
         sub: "Names appear as you zoom in",
 
         // Draws each neighborhood's name on the map (see js/labels.js).
@@ -608,10 +607,8 @@ export const LAYERS = [
         pane: "pointPane",
         visible: true,
         scoreField: "SRI_score",
-        style: { radius: 6, color: "#0f172a", weight: 1.3, fillOpacity: 1 },
-        color: "#1e3a8a",
+        style: { radius: 6, color: "#000000", weight: 1, fillOpacity: 1 },
         popup: POPUPS.school,
-        popupTitle: "School",
         sub: "School Risk Index (SRI) score",
         description: "sri"
     },
@@ -629,7 +626,9 @@ export const LAYERS = [
         count: 5,
         pane: "topSchoolPane",
         visible: true,
-        color: "#3730a3",
+        markerClass: "traditional-school-marker",
+        legendClass: "traditional-school-legend",
+        legendLetter: "T",
         sub: "Highest SRI scores, excluding online schools",
         popup: POPUPS.school
     },
@@ -643,7 +642,9 @@ export const LAYERS = [
         count: 5,
         pane: "topSchoolPane",
         visible: true,
-        color: "#be185d",
+        markerClass: "alternative-school-marker",
+        legendClass: "alternative-school-legend",
+        legendLetter: "A",
         sub: "Highest SRI scores, excluding online schools",
         popup: POPUPS.school
     },
@@ -656,8 +657,7 @@ export const LAYERS = [
         type: "polygons",
         file: "Parks.geojson",
         pane: "protectivePolygonPane",
-        style: { color: "#047857", weight: 1, opacity: 0.9, fillColor: "#10b981", fillOpacity: 0.5 },
-        color: "#047857",
+        style: { color: "#2E8B57", weight: 2, opacity: 1, fillColor: "#66C266", fillOpacity: 0.65 },
         popup: POPUPS.park
     },
     {

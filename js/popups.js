@@ -9,8 +9,7 @@
 //         address(["ADDRESS_LI", "CITY", "STATE", "ZIP"])
 //     ]
 //
-// This file turns such a list into a card: a colored title bar with one
-// "label ... value" line per row.
+// This file turns such a list into the popup's HTML.
 //
 // CONTENTS
 //   1. Row helpers ......... field(), address(), link()   (used in config.js)
@@ -135,33 +134,7 @@ export const escapeHtml = value =>
         .replace(/"/g, "&quot;")
         .replace(/'/g, "&#039;");
 
-// Values longer than this go under their label instead of beside it.
-const LONG_VALUE = 60;
-
-// One "label ... value" line of a card. "html" must already be safe.
-const lineHtml = (label, html, isLong = false) =>
-    '<div class="card-row' + (isLong ? ' long' : '') + '">' +
-    '<span>' + label + '</span><b>' + html + '</b></div>';
-
-// Black or white, whichever is easier to read on a "#rrggbb" background.
-function textColorOn(background) {
-
-    const [red, green, blue] = [1, 3, 5]
-        .map(start => parseInt(background.slice(start, start + 2), 16));
-
-    return 0.299 * red + 0.587 * green + 0.114 * blue > 150 ? "#0f172a" : "#ffffff";
-}
-
-// A card: colored title bar with lines below it.
-export function cardHtml(title, color, body) {
-    return (
-        '<div class="card">' +
-        '<div class="card-title" style="background:' + color +
-        ';color:' + textColorOn(color) + '">' + title + '</div>' +
-        '<div class="card-body">' + body + '</div>' +
-        '</div>'
-    );
-}
+const NO_INFORMATION = "<strong>No information available</strong>";
 
 // Reads a row's value from a feature's properties.
 function readValue(source, properties) {
@@ -192,7 +165,7 @@ function renderRow(row, properties) {
         if (shouldShow(row.show, state)) text += ", " + state;
         if (shouldShow(row.show, zip)) text += " " + zip;
 
-        return lineHtml("Address", escapeHtml(text));
+        return "<strong>Address:</strong> " + escapeHtml(text) + "<br>";
     }
 
     // ---- Website link -------------------------------------------------------
@@ -200,31 +173,43 @@ function renderRow(row, properties) {
 
         const url = row.url ? row.url(value) : value;
 
-        return lineHtml(
-            "Website",
+        return (
+            '<strong>Website:</strong> ' +
             '<a href="' + escapeHtml(url) + '" target="_blank" rel="noopener noreferrer">' +
-            row.text + '</a>'
+            row.text +
+            '</a><br>'
         );
     }
 
-    // ---- Ordinary "label: value" line ---------------------------------------
-    const text = (row.format ? row.format(value) : value) + (row.suffix || "");
+    // ---- Ordinary "Label: value" line ---------------------------------------
+    const text = row.format ? row.format(value) : value;
 
-    return lineHtml(row.label, escapeHtml(text), text.length > LONG_VALUE);
+    return (
+        "<strong>" + row.label + ":</strong> " +
+        escapeHtml(text) +
+        (row.suffix || "") +
+        "<br>"
+    );
 }
 
 // Turns a list of rows into a function that builds a popup for any feature.
 //
-//     const buildPopup = createPopupBuilder(POPUPS.library, "Libraries", "#8A2BE2");
-//     layer.bindPopup(buildPopup(feature));
-export function createPopupBuilder(rows, title, color) {
+//     const buildLibraryPopup = createPopupBuilder(POPUPS.library);
+//     layer.bindPopup(buildLibraryPopup(feature));
+export function createPopupBuilder(rows) {
 
     return function (feature) {
 
-        const body = rows
-            .map(row => renderRow(row, feature.properties || {}))
-            .join("");
+        const properties = feature.properties;
 
-        return cardHtml(title, color, body || "No information available");
+        if (!properties) {
+            return NO_INFORMATION;
+        }
+
+        return (
+            "<div>" +
+            rows.map(row => renderRow(row, properties)).join("") +
+            "</div>"
+        );
     };
 }

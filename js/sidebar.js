@@ -59,15 +59,16 @@ function swatch(config) {
             return '<span class="dot" style="background:' + riskGradient() + '"></span>';
 
         case "rankedPoints":
-            return '<span class="rank-dot" style="background:' + config.color + '">1</span>';
+            return '<span class="school-rank-legend ' + config.legendClass + '">' +
+                '<span class="legend-letter">' + config.legendLetter + '</span></span>';
 
         case "outline":
-            return '<span class="sw" style="border:2px ' +
-                (style.dashArray ? "dashed " : "solid ") + style.color + '"></span>';
+            return '<span class="line-symbol" style="border-top-width:' +
+                Math.min(style.weight, 3) + 'px;border-color:' + style.color + '"></span>';
 
         case "polygons":
             return '<span class="sw" style="background:' + style.fillColor +
-                ';border:1.5px solid ' + style.color + '"></span>';
+                ';border:2px solid ' + style.color + ';opacity:' + style.fillOpacity + '"></span>';
 
         default:
             return '<span class="symbol-swatch">' +
@@ -110,7 +111,7 @@ export function addStats(layers) {
             "of " + count(layers.schools) + " schools have a <b>high SRI</b> (above " + highest.above + ")") +
         stat(layerConfig("sudFacilities").color, count(layers.sudFacilities),
             "<b>SUD treatment</b> facilities mapped") +
-        stat("#059669", communityPlaces,
+        stat(layerConfig("parks").style.color, communityPlaces,
             "places in the <b>community layers</b>");
 }
 

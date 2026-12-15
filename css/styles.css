@@ -1,7 +1,7 @@
 /* ==========================================================================
    MAP STYLES
 
-   Matches the look of the Denver Harm Reduction Map.
+   The sidebar matches the look of the Denver Harm Reduction Map.
 
    CONTENTS
      1. Design tokens ........ fonts and colors reused everywhere
@@ -11,8 +11,8 @@
      5. Layer list ........... switches, symbols, "i" descriptions, groups
      6. Point symbols ........ colored shapes used on the map and in the list
      7. Neighborhood labels
-     8. Legend and markers ... map legend, top 5 schools, search pin
-     9. Popups ............... cards with a colored title bar
+     8. Legend and markers ... map legend, top 5 schools
+     9. Popups and zoom buttons
     10. Small screens
    ========================================================================== */
 
@@ -30,6 +30,14 @@
     --bg: #f8fafc;
     --indigo: #3730a3;
     --indigo-light: #eef2ff;
+
+    /* Popups and zoom buttons */
+    --ui-background: rgba(255, 255, 255, 0.94);
+    --ui-text: #1d1d1f;
+    --ui-border: rgba(0, 0, 0, 0.10);
+    --ui-shadow:
+        0 2px 8px rgba(0, 0, 0, 0.08),
+        0 8px 28px rgba(0, 0, 0, 0.08);
 }
 
 /* ==========================================================================
@@ -398,27 +406,21 @@ details summary {
     width: 13px;
     height: 13px;
     margin: 0 3.5px;
-    border: 1.3px solid var(--ink);
+    border: 1px solid #000000;
     border-radius: 50%;
 }
 
-.rank-dot {
+/* Boundaries */
+
+.line-symbol {
     flex: none;
-    width: 18px;
-    height: 18px;
-    margin: 0 1px;
-    border-radius: 50%;
-    color: #fff;
-    font-size: 11px;
-    font-weight: 800;
-    line-height: 18px;
-    text-align: center;
+    width: 20px;
+    border-top: 2px solid;
 }
 
 .symbol-swatch {
     flex: none;
     margin: 0 2px;
-    filter: drop-shadow(0 0 1px rgba(15, 23, 42, 0.7));
 }
 
 /* "i" and fold-out buttons */
@@ -523,20 +525,18 @@ details summary {
 /* ==========================================================================
    6. POINT SYMBOLS
 
-   Each symbol is two stacked copies of the same shape: a white one behind
+   Each symbol is two stacked copies of the same shape: a dark one behind
    (the outline) and a slightly smaller colored one in front (the fill).
 
      --shape-path   comes from a .protective-shape-* class below
      --marker-color comes from JavaScript (symbolHtml in js/layers.js)
    ========================================================================== */
 
-/* Leaflet's wrapper around each map symbol. The shadow sits here because
-   clip-path would cut it off on the symbol itself. */
+/* Leaflet's wrapper around each map symbol */
 
 .protective-div-icon {
-    background: transparent;
-    border: none;
-    filter: drop-shadow(0 0 1px rgba(15, 23, 42, 0.75));
+    background: transparent !important;
+    border: none !important;
 }
 
 .symbol {
@@ -544,8 +544,9 @@ details summary {
     display: block;
     width: 16px;
     height: 16px;
-    background: #fff;
+    background: rgba(40, 40, 40, 0.85);
     clip-path: var(--shape-path);
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.22));
 }
 
 .symbol::after {
@@ -621,8 +622,7 @@ details summary {
     background: transparent;
     border: none;
     box-shadow: none;
-    color: var(--ink);
-    text-shadow: 0 0 3px #fff, 0 0 3px #fff;
+    color: #000000;
     white-space: normal;
     text-align: center;
     line-height: 1.05;
@@ -687,114 +687,176 @@ details summary {
     font-size: 12px;
 }
 
-/* Top 5 schools: colored circle with a rank number */
+/* ---- On the map: white circle with a rank number (1 to 5) -------------- */
 
 .top-school-marker {
-    width: 22px;
-    height: 22px;
-    border: 2px solid #fff;
-    border-radius: 50%;
-    box-shadow: 0 1px 5px rgba(0, 0, 0, 0.35);
-    color: #fff;
-    font-size: 12px;
-    font-weight: 800;
-    line-height: 18px;
-    text-align: center;
-}
-
-/* Address search result */
-
-.pin {
     width: 18px;
     height: 18px;
-    border: 3px solid #fff;
-    border-radius: 50% 50% 50% 0;
-    background: var(--ink);
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
-    transform: rotate(-45deg);
-}
-
-/* ==========================================================================
-   9. POPUPS
-   ========================================================================== */
-
-.card-popup .leaflet-popup-content-wrapper {
-    padding: 0;
-    overflow: hidden;
-    border-radius: 10px;
-    box-shadow: 0 6px 22px rgba(15, 23, 42, 0.22);
-}
-
-.card-popup .leaflet-popup-content {
-    margin: 0;
-    font: inherit;
-    line-height: 1.35;
-    color: var(--ink);
-}
-
-.card-title {
-    padding: 8px 32px 8px 12px;
-    font-size: 13px;
-    font-weight: 700;
-}
-
-.card-body {
-    max-height: 300px;
-    overflow-y: auto;
-    padding: 6px 12px 9px;
-    font-size: 12.5px;
-}
-
-.card-row {
+    background: #FFFFFF;
+    border: 2px solid #000000;
+    border-radius: 50%;
+    box-sizing: border-box;
     display: flex;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 4px 0;
-    border-bottom: 1px dashed var(--line);
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
-.card-row:last-child {
-    border-bottom: 0;
-}
-
-.card-row span {
-    flex: none;
-    max-width: 50%;
-    color: var(--muted);
-}
-
-.card-row b {
-    min-width: 0;
-    overflow-wrap: anywhere;
-    font-weight: 600;
-    text-align: right;
-}
-
-/* Long text goes under its label */
-
-.card-row.long {
+.top-school-marker .rank-number {
     display: block;
+    font-family: var(--ui-font);
+    font-size: 11px;
+    font-weight: 900;
+    line-height: 1;
+    text-align: center;
+
+    /* Optical correction for Arial numerals */
+    transform: translateY(-0.2px);
 }
 
-.card-row.long b {
-    display: block;
-    margin-top: 2px;
-    font-weight: 400;
-    text-align: left;
+.traditional-school-marker .rank-number {
+    color: #000000;
 }
 
-/* Grey disc keeps the "x" visible on every title color */
+.alternative-school-marker .rank-number {
+    color: #F50000;
+}
 
-.leaflet-container .card-popup a.leaflet-popup-close-button {
-    top: 6px;
-    right: 6px;
+/* ---- In the legend: white circle with a letter (T or A) ---------------- */
+
+.school-rank-legend {
     width: 20px;
     height: 20px;
+    background: #FFFFFF;
+    border: 2px solid #000000;
     border-radius: 50%;
-    background: rgba(255, 255, 255, 0.85);
-    color: var(--ink);
-    font: 15px/19px var(--ui-font);
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    font-family: var(--ui-font);
+    font-size: 13px;
+    font-weight: 900;
+    line-height: 1;
 }
+
+.school-rank-legend .legend-letter {
+    display: block;
+    width: 100%;
+    text-align: center;
+    font: inherit;
+    line-height: 1;
+
+    /* Optical centering */
+    transform: translateY(-0.5px);
+}
+
+.traditional-school-legend {
+    color: #000000;
+}
+
+.alternative-school-legend {
+    color: #F50000;
+}
+
+
+/* ==========================================================================
+   9. POPUPS AND ZOOM BUTTONS
+   ========================================================================== */
+
+.leaflet-popup-content-wrapper {
+    border: 1px solid var(--ui-border);
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.97);
+    box-shadow:
+        0 4px 14px rgba(0, 0, 0, 0.10),
+        0 12px 34px rgba(0, 0, 0, 0.10);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+}
+
+.leaflet-popup-content {
+    margin: 14px 16px;
+    font-size: 13px;
+    line-height: 1.55;
+    letter-spacing: -0.005em;
+    color: var(--ui-text);
+}
+
+.leaflet-popup-content strong {
+    font-weight: 650;
+}
+
+.leaflet-popup-content a {
+    color: #007aff;
+    text-decoration: none;
+    font-weight: 500;
+}
+
+.leaflet-popup-content a:hover {
+    text-decoration: underline;
+}
+
+.leaflet-popup-tip {
+    background: rgba(255, 255, 255, 0.97);
+    box-shadow: none;
+}
+
+/* Round "x" close button */
+
+.leaflet-container a.leaflet-popup-close-button {
+    top: 7px;
+    right: 7px;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border-radius: 50%;
+    color: #86868b;
+    font-family: var(--ui-font) !important;
+    font-size: 19px;
+    font-weight: 400;
+    line-height: 24px;
+    transition:
+        background 0.15s ease,
+        color 0.15s ease;
+}
+
+.leaflet-container a.leaflet-popup-close-button:hover {
+    background: #f2f2f7;
+    color: #1d1d1f;
+}
+
+/* Zoom buttons */
+
+.leaflet-bar {
+    border: 1px solid var(--ui-border) !important;
+    border-radius: 10px !important;
+    box-shadow: var(--ui-shadow) !important;
+    overflow: hidden;
+}
+
+.leaflet-bar a {
+    width: 32px !important;
+    height: 32px !important;
+    line-height: 32px !important;
+    border: none !important;
+    border-bottom: 1px solid var(--ui-border) !important;
+    background: var(--ui-background) !important;
+    color: var(--ui-text) !important;
+    font-family: var(--ui-font) !important;
+    font-weight: 400 !important;
+    transition: background 0.15s ease;
+}
+
+.leaflet-bar a:last-child {
+    border-bottom: none !important;
+}
+
+.leaflet-bar a:hover {
+    background: #f5f5f7 !important;
+}
+
 
 /* ==========================================================================
    10. SMALL SCREENS

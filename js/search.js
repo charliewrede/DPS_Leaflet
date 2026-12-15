@@ -15,7 +15,7 @@
 // ============================================================================
 
 import { SEARCH, POPUP_PANE } from "./config.js";
-import { cardHtml, escapeHtml } from "./popups.js";
+import { escapeHtml } from "./popups.js";
 
 
 // ============================================================================
@@ -148,19 +148,11 @@ export function addAddressSearch(map, container, onSelect) {
             map.removeLayer(resultMarker);
         }
 
-        resultMarker = L.marker(location, {
-            pane: "pointPane",
-            icon: L.divIcon({
-                className: "",
-                html: '<div class="pin"></div>',
-                iconSize: [18, 18],
-                iconAnchor: [9, 20],
-                popupAnchor: [0, -20]
-            })
-        })
+        resultMarker = L.marker(location, { pane: "pointPane" })
             .addTo(map)
             .bindPopup(
-                cardHtml("Search result", "#0f172a", escapeHtml(result.formatted)),
+                "<strong>Search Result</strong><br>" +
+                escapeHtml(result.formatted),
 
                 // Same top pane as every other popup, so it sits above
                 // all map layers instead of behind them
