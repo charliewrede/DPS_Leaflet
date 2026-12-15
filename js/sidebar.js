@@ -342,7 +342,7 @@ export function addLayerList(map, layers) {
 
 export function addLegend(map, layers) {
 
-    const control = L.control({ position: "bottomleft" });
+    const control = L.control({ position: "bottomright" });
 
     control.onAdd = () => {
 

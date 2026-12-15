@@ -651,7 +651,7 @@ details summary {
    8. LEGEND AND OTHER MAP MARKERS
    ========================================================================== */
 
-/* Legend (bottom left of the map) */
+/* Legend (bottom right of the map) */
 
 .map-legend {
     width: 200px;
@@ -813,11 +813,6 @@ details summary {
     header {
         padding-left: 14px;
         padding-right: 14px;
-    }
-
-    /* Keeps the legend clear of the map credits, which wrap here */
-    .leaflet-bottom .map-legend {
-        margin-bottom: 46px;
     }
 }
 
