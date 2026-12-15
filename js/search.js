@@ -1,12 +1,12 @@
 // ============================================================================
 // ADDRESS SEARCH
 //
-// The search box (top right). As the user types, suggestions are fetched
+// The search box in the sidebar. As the user types, suggestions are fetched
 // from the Geoapify geocoding service. Clicking a suggestion drops a pin
 // and zooms the map to it. Settings are in SEARCH in js/config.js.
 //
 // CONTENTS
-//   1. Helpers ............. escapeText(), statusHtml()
+//   1. Helpers ............. statusHtml()
 //   2. The search box ...... addAddressSearch()
 //        a. asking Geoapify for suggestions
 //        b. listing the suggestions
@@ -15,21 +15,12 @@
 // ============================================================================
 
 import { SEARCH, POPUP_PANE } from "./config.js";
+import { cardHtml, escapeHtml } from "./popups.js";
 
 
 // ============================================================================
 // 1. HELPERS
 // ============================================================================
-
-// Makes text from the internet safe to place inside popup HTML.
-function escapeText(value) {
-    return String(value)
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#039;");
-}
 
 // A grey message line inside the suggestions list.
 const statusHtml = message =>
@@ -40,7 +31,9 @@ const statusHtml = message =>
 // 2. THE SEARCH BOX
 // ============================================================================
 
-export function addAddressSearch(map) {
+//   container  the sidebar element to put the box in
+//   onSelect   called when an address has been chosen
+export function addAddressSearch(map, container, onSelect) {
 
     const searchBounds = L.latLngBounds(SEARCH.bounds);
 
@@ -155,11 +148,19 @@ export function addAddressSearch(map) {
             map.removeLayer(resultMarker);
         }
 
-        resultMarker = L.marker(location, { pane: "pointPane" })
+        resultMarker = L.marker(location, {
+            pane: "pointPane",
+            icon: L.divIcon({
+                className: "",
+                html: '<div class="pin"></div>',
+                iconSize: [18, 18],
+                iconAnchor: [9, 20],
+                popupAnchor: [0, -20]
+            })
+        })
             .addTo(map)
             .bindPopup(
-                "<strong>Search Result</strong><br>" +
-                escapeText(result.formatted),
+                cardHtml("Search result", "#0f172a", escapeHtml(result.formatted)),
 
                 // Same top pane as every other popup, so it sits above
                 // all map layers instead of behind them
@@ -177,6 +178,8 @@ export function addAddressSearch(map) {
             }
         });
 
+        onSelect();
+
         map.setView(location, SEARCH.resultZoom);
 
         // Open the popup after the map has moved, so the move cannot
@@ -186,64 +189,41 @@ export function addAddressSearch(map) {
 
     // ---- d. The box itself -------------------------------------------------
 
-    const AddressSearchControl = L.Control.extend({
+    container.innerHTML =
+        '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">' +
+        '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
 
-        options: {
-            position: "topright"
-        },
+    const input = L.DomUtil.create("input", "address-search-input", container);
 
-        onAdd: function () {
+    input.type = "text";
+    input.placeholder = SEARCH.placeholder;
+    input.autocomplete = "off";
+    input.setAttribute("aria-label", "Search for an address");
 
-            const container = L.DomUtil.create("div", "address-search-control");
+    const resultsContainer = L.DomUtil.create("div", "address-search-results", container);
 
-            const input = L.DomUtil.create(
-                "input",
-                "address-search-input",
-                container
-            );
+    // Search shortly after the user stops typing (3+ characters)
+    input.addEventListener("input", function () {
 
-            input.type = "text";
-            input.placeholder = SEARCH.placeholder;
-            input.autocomplete = "off";
+        const searchText = input.value.trim();
 
-            const resultsContainer = L.DomUtil.create(
-                "div",
-                "address-search-results",
-                container
-            );
+        clearTimeout(typingTimer);
 
-            // Clicking or scrolling in the box should not move the map
-            L.DomEvent.disableClickPropagation(container);
-            L.DomEvent.disableScrollPropagation(container);
-
-            // Search shortly after the user stops typing (3+ characters)
-            input.addEventListener("input", function () {
-
-                const searchText = input.value.trim();
-
-                clearTimeout(typingTimer);
-
-                if (searchText.length < 3) {
-                    resultsContainer.innerHTML = "";
-                    resultsContainer.style.display = "none";
-                    return;
-                }
-
-                typingTimer = setTimeout(function () {
-                    search(searchText, resultsContainer, input);
-                }, SEARCH.typingDelay);
-            });
-
-            // Hide the suggestions when clicking anywhere else
-            document.addEventListener("click", function (event) {
-                if (!container.contains(event.target)) {
-                    resultsContainer.style.display = "none";
-                }
-            });
-
-            return container;
+        if (searchText.length < 3) {
+            resultsContainer.innerHTML = "";
+            resultsContainer.style.display = "none";
+            return;
         }
+
+        typingTimer = setTimeout(function () {
+            search(searchText, resultsContainer, input);
+        }, SEARCH.typingDelay);
     });
 
-    new AddressSearchControl().addTo(map);
+    // Hide the suggestions when clicking anywhere else
+    document.addEventListener("click", function (event) {
+        if (!container.contains(event.target)) {
+            resultsContainer.style.display = "none";
+        }
+    });
 }

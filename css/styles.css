@@ -1,333 +1,554 @@
 /* ==========================================================================
    MAP STYLES
 
-   CONTENTS
-     1. Design tokens ........ fonts, colors, shadows reused everywhere
-     2. Page layout .......... full-screen map
-     3. Shared panel look .... the frosted white box used by every control
-     4. Layer control ........ the checkbox tree (top left)
-     5. Show / hide switches . the "Layers" and "Legend" toggles
-     6. Legend ............... panel plus square / circle / line symbols
-     7. Point symbols ........ colored shapes used on the map and in the legend
-     8. Neighborhood labels
-     9. Top 5 school markers . numbered circles, and their legend versions
-    10. Address search ....... search box (top right)
-    11. Zoom buttons
-    12. Popups
-    13. Scrollbars
-    14. Attribution
-   ========================================================================== */
+   Matches the look of the Denver Harm Reduction Map.
 
+   CONTENTS
+     1. Design tokens ........ fonts and colors reused everywhere
+     2. Page layout .......... sidebar on the left, map on the right
+     3. Sidebar sections ..... header, headings, citywide figures
+     4. Address search
+     5. Layer list ........... switches, symbols, "i" descriptions, groups
+     6. Point symbols ........ colored shapes used on the map and in the list
+     7. Neighborhood labels
+     8. Other map markers .... top 5 schools, search pin
+     9. Popups ............... cards with a colored title bar
+    10. Small screens
+   ========================================================================== */
 
 /* ==========================================================================
    1. DESIGN TOKENS
-   Change a value here and it updates everywhere it is used.
    ========================================================================== */
 
 :root {
-    --ui-font:
-        -apple-system,
-        BlinkMacSystemFont,
-        "SF Pro Display",
-        "SF Pro Text",
-        "Segoe UI",
-        Roboto,
-        Helvetica,
-        Arial,
-        sans-serif;
+    --ui-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 
-    --ui-background: rgba(255, 255, 255, 0.94);
-    --ui-background-hover: rgba(246, 246, 248, 0.98);
-
-    --ui-text: #1d1d1f;
-    --ui-secondary-text: #6e6e73;
-
-    --ui-border: rgba(0, 0, 0, 0.10);
-    --ui-radius: 12px;
-
-    --ui-shadow:
-        0 2px 8px rgba(0, 0, 0, 0.08),
-        0 8px 28px rgba(0, 0, 0, 0.08);
+    --ink: #0f172a;
+    --ink2: #334155;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --bg: #f8fafc;
+    --indigo: #3730a3;
+    --indigo-light: #eef2ff;
 }
-
 
 /* ==========================================================================
    2. PAGE LAYOUT
    ========================================================================== */
 
+* {
+    box-sizing: border-box;
+}
+
 html,
 body {
-    width: 100%;
     height: 100%;
     margin: 0;
-    padding: 0;
-    overflow: hidden;
+    font: 14px/1.45 var(--ui-font);
+    color: var(--ink);
 }
 
-#map {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100vw;
-    height: 100vh;
+button,
+input {
+    font-family: inherit;
 }
 
-/* One font for the whole page, including Leaflet's own controls */
-body,
-input,
-.leaflet-container,
-.leaflet-control,
-.leaflet-popup-content {
-    font-family: var(--ui-font) !important;
-    color: var(--ui-text);
+a {
+    color: var(--indigo);
 }
 
-
-/* ==========================================================================
-   3. SHARED PANEL LOOK
-   ========================================================================== */
-
-.leaflet-control-layers,
-.info.legend,
-.address-search-control,
-.control-toggle-switch {
-    background: var(--ui-background);
-    border: 1px solid var(--ui-border);
-    border-radius: var(--ui-radius);
-    box-shadow: var(--ui-shadow);
-    color: var(--ui-text);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
+:focus-visible,
+.layer input:focus-visible + .tog {
+    outline: 2px solid var(--indigo);
+    outline-offset: 2px;
 }
 
-
-/* ==========================================================================
-   4. LAYER CONTROL
-   ========================================================================== */
-
-.leaflet-control-layers {
-    max-height: 45vh;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding: 10px 12px;
-    line-height: 1.4;
-}
-
-.leaflet-control-layers label {
-    margin: 2px 0;
-    font-size: 13px;
-    font-weight: 450;
-    color: var(--ui-text);
-}
-
-.leaflet-control-layers-separator {
-    height: 1px;
-    margin: 8px 0;
-    border: none;
-    background: var(--ui-border);
-}
-
-.leaflet-control-layers input {
-    accent-color: #007aff;
-}
-
-/* Group rows ("Food Access", "Health Facilities", ...) */
-
-.leaflet-layerstree-header {
-    padding: 2px 0;
-    border-radius: 6px;
-}
-
-.leaflet-layerstree-header:hover {
-    background: rgba(0, 0, 0, 0.035);
-}
-
-.leaflet-layerstree-header-name {
-    font-family: var(--ui-font) !important;
-    font-size: 13px;
-    color: var(--ui-text);
-}
-
-
-/* ==========================================================================
-   5. SHOW / HIDE SWITCHES
-   ========================================================================== */
-
-/* The small box holding the word "Layers" or "Legend" and its switch */
-
-.control-toggle-switch {
+#app {
     display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 7px 10px;
-    font-family: var(--ui-font) !important;
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: -0.01em;
-    transition:
-        background 0.15s ease,
-        box-shadow 0.15s ease,
-        transform 0.15s ease;
+    height: 100%;
 }
 
-.control-toggle-switch:hover {
-    background: var(--ui-background-hover);
-}
-
-/* JavaScript positions these two just above their panels */
-
-.layer-toggle-fixed,
-.legend-toggle-fixed {
-    position: fixed !important;
+#side {
+    width: 380px;
+    min-width: 380px;
+    height: 100%;
+    overflow-y: auto;
+    background: #fff;
+    border-right: 1px solid var(--line);
+    box-shadow: 2px 0 12px rgba(15, 23, 42, 0.06);
     z-index: 1000;
 }
 
-/* The switch itself: a hidden checkbox drawn as a sliding pill */
-
-.toggle-switch {
-    position: relative;
-    display: inline-block;
-    width: 34px;
-    height: 20px;
+#map {
+    flex: 1;
+    height: 100%;
+    background: #e5e7eb;
 }
 
-.toggle-switch input {
+.leaflet-container {
+    font: inherit;
+}
+
+#toggleSide {
+    display: none;
+}
+
+/* ==========================================================================
+   3. SIDEBAR SECTIONS
+   ========================================================================== */
+
+header {
+    padding: 18px 20px 14px;
+    border-bottom: 1px solid var(--line);
+    background: linear-gradient(180deg, #fff, var(--bg));
+}
+
+header .kicker {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+
+header h1 {
+    margin: 4px 0 6px;
+    font-size: 19px;
+    line-height: 1.25;
+}
+
+header p {
+    margin: 0;
+    font-size: 13px;
+    color: var(--ink2);
+}
+
+section {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--line);
+}
+
+section h2 {
+    margin: 0 0 10px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+
+.hint {
+    margin-top: 6px;
+    font-size: 12px;
+    color: var(--muted);
+}
+
+/* Citywide figures */
+
+.stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+.stat {
+    padding: 9px 11px;
+    border: 1px solid var(--line);
+    border-left-width: 4px;
+    border-radius: 10px;
+}
+
+.stat .v {
+    font-size: 19px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.stat .l {
+    font-size: 11.5px;
+    line-height: 1.3;
+    color: var(--muted);
+}
+
+/* Sources */
+
+details {
+    font-size: 12.5px;
+    color: var(--ink2);
+}
+
+details summary {
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--ink);
+}
+
+.sources {
+    margin: 8px 0;
+    padding-left: 20px;
+}
+
+.sources li {
+    margin: 5px 0;
+}
+
+/* ==========================================================================
+   4. ADDRESS SEARCH
+   ========================================================================== */
+
+.search {
+    position: relative;
+}
+
+.search svg {
+    position: absolute;
+    left: 11px;
+    top: 13px;
+    color: var(--muted);
+}
+
+.address-search-input {
+    width: 100%;
+    padding: 10px 12px 10px 34px;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    outline: none;
+    font-size: 14px;
+    color: var(--ink);
+}
+
+.address-search-input:focus {
+    border-color: var(--indigo);
+    box-shadow: 0 0 0 3px rgba(55, 48, 163, 0.12);
+}
+
+/* Dropdown list of suggestions */
+
+.address-search-results {
+    display: none;
+    position: absolute;
+    top: 44px;
+    left: 0;
+    right: 0;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: #fff;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+    z-index: 5;
+}
+
+.address-search-result,
+.address-search-status {
+    padding: 8px 12px;
+    font-size: 13px;
+}
+
+.address-search-result {
+    border-bottom: 1px solid #f1f5f9;
+    cursor: pointer;
+}
+
+.address-search-result:hover {
+    background: var(--indigo-light);
+}
+
+.address-search-status {
+    color: var(--muted);
+}
+
+/* ==========================================================================
+   5. LAYER LIST
+   ========================================================================== */
+
+/* Basemap buttons */
+
+.basemaps {
+    display: flex;
+    gap: 6px;
+}
+
+.basemaps button {
+    flex: 1;
+    padding: 7px 4px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: #fff;
+    font-size: 12.5px;
+    color: var(--ink2);
+    cursor: pointer;
+}
+
+.basemaps button.on {
+    border-color: var(--indigo);
+    background: var(--indigo);
+    color: #fff;
+}
+
+/* Section headings inside the list */
+
+.subhead {
+    flex: 1;
+    margin: 12px 0 4px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+
+/* One row: switch, symbol, name, count, "i" button */
+
+.lline {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.layer {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 0;
+    cursor: pointer;
+    user-select: none;
+}
+
+.layer .t {
+    flex: 1;
+    font-size: 13px;
+}
+
+.layer .t small {
+    display: block;
+    font-size: 11.5px;
+    line-height: 1.25;
+    color: var(--muted);
+}
+
+.layer .c {
+    font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+}
+
+/* The switch: a hidden checkbox drawn as a sliding pill */
+
+.layer input {
+    position: absolute;
     opacity: 0;
     width: 0;
     height: 0;
 }
 
-.toggle-slider {
-    position: absolute;
-    cursor: pointer;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: #d1d1d6;
-    border-radius: 20px;
-    transition: background 0.2s ease;
+.tog {
+    position: relative;
+    flex: none;
+    width: 30px;
+    height: 17px;
+    border-radius: 9px;
+    background: #cbd5e1;
+    transition: 0.15s;
 }
 
-.toggle-slider::before {
+.tog::after {
     content: "";
     position: absolute;
-    width: 16px;
-    height: 16px;
+    top: 2px;
     left: 2px;
-    bottom: 2px;
-    background: #ffffff;
+    width: 13px;
+    height: 13px;
     border-radius: 50%;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
-    transition: transform 0.2s ease;
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+    transition: 0.15s;
 }
 
-.toggle-switch input:checked+.toggle-slider {
-    background: #34c759;
+.layer input:checked + .tog {
+    background: var(--indigo);
 }
 
-.toggle-switch input:checked+.toggle-slider::before {
-    transform: translateX(14px);
+.layer input:checked + .tog::after {
+    left: 15px;
 }
 
+/* Some, but not all, of a group's layers are on */
 
-/* ==========================================================================
-   6. LEGEND
-   ========================================================================== */
-
-.info.legend {
-    padding: 13px 14px;
-    line-height: 21px;
-    max-height: 45vh;
-    overflow-y: auto;
-    overscroll-behavior: contain;
+.layer input:indeterminate + .tog {
+    background: #a5b4fc;
 }
 
-/* Section titles: "Census Tracts", "Schools", "Protective Layers", ... */
-
-.info.legend .legend-section {
-    clear: both;
-    margin-top: 12px;
-    margin-bottom: 5px;
-    font-size: 12px;
-    font-weight: 650;
-    letter-spacing: 0.01em;
-    color: var(--ui-secondary-text);
+.layer input:indeterminate + .tog::after {
+    left: 8.5px;
 }
 
-/* Square symbol (census tract colors, parks) */
+/* Symbols: all 20px wide so that the names line up */
 
-.info.legend i {
+.sw {
+    flex: none;
+    width: 20px;
+    height: 14px;
+    border-radius: 3px;
+}
+
+.dot {
+    flex: none;
+    width: 13px;
+    height: 13px;
+    margin: 0 3.5px;
+    border: 1.3px solid var(--ink);
+    border-radius: 50%;
+}
+
+.rank-dot {
+    flex: none;
     width: 18px;
     height: 18px;
-    float: left;
-    margin-right: 8px;
-}
-
-/* Circle symbol (schools) */
-
-.info.legend .circle-symbol {
-    width: 12px;
-    height: 12px;
+    margin: 0 1px;
     border-radius: 50%;
-    margin: 3px 8px 0 3px;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 800;
+    line-height: 18px;
+    text-align: center;
 }
 
-/* Line symbol (boundaries) */
+.symbol-swatch {
+    flex: none;
+    margin: 0 2px;
+    filter: drop-shadow(0 0 1px rgba(15, 23, 42, 0.7));
+}
 
-.info.legend .line-symbol {
-    width: 20px;
-    height: 0;
-    margin-top: 10px;
-    border-top: 3px solid;
-    background: none;
+/* "i" and fold-out buttons */
+
+.info,
+.expand {
+    flex: none;
+    display: grid;
+    place-items: center;
+    padding: 4px;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: #6366f1;
+    cursor: pointer;
+}
+
+.info:hover,
+.expand:hover {
+    background: var(--indigo-light);
+    color: var(--indigo);
+}
+
+.lrow.open > .lline .info {
+    background: var(--indigo);
+    color: #fff;
+}
+
+.expand svg {
+    transition: transform 0.15s;
+}
+
+.expand[aria-expanded="true"] svg {
+    transform: rotate(180deg);
+}
+
+/* A group's layers */
+
+.children {
+    margin: 0 0 6px 14px;
+    padding-left: 12px;
+    border-left: 2px solid var(--line);
+}
+
+/* Description opened by an "i" button */
+
+.def {
+    display: none;
+    margin: 4px 0 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--indigo);
+    border-radius: 6px;
+    background: var(--bg);
+    font-size: 12.5px;
+    color: var(--ink2);
+}
+
+.lrow.open > .def {
+    display: block;
+}
+
+.def p {
+    margin: 0 0 8px;
+}
+
+.def p:last-child {
+    margin: 0;
+}
+
+.def .def-title {
+    font-weight: 700;
+    color: var(--ink);
+}
+
+.def sup {
+    line-height: 0;
+}
+
+/* Low-to-High color key */
+
+.barkey {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin: 6px 0 4px;
+    font-size: 11.5px;
+    color: var(--ink2);
+}
+
+.barkey i {
+    display: inline-block;
+    width: 11px;
+    height: 11px;
+    margin-right: 4px;
+    border: 1px solid rgba(15, 23, 42, 0.3);
+    border-radius: 2px;
+    vertical-align: -1px;
 }
 
 
 /* ==========================================================================
-   7. POINT SYMBOLS
+   6. POINT SYMBOLS
 
-   Each symbol is two stacked copies of the same shape: a dark one behind
+   Each symbol is two stacked copies of the same shape: a white one behind
    (the outline) and a slightly smaller colored one in front (the fill).
 
      --shape-path   comes from a .protective-shape-* class below
-     --marker-color comes from JavaScript (js/layers.js, js/legend.js)
+     --marker-color comes from JavaScript (symbolHtml in js/layers.js)
    ========================================================================== */
 
-/* Leaflet's wrapper around each map symbol */
+/* Leaflet's wrapper around each map symbol. The shadow sits here because
+   clip-path would cut it off on the symbol itself. */
 
 .protective-div-icon {
-    background: transparent !important;
-    border: none !important;
+    background: transparent;
+    border: none;
+    filter: drop-shadow(0 0 1px rgba(15, 23, 42, 0.75));
 }
 
-/* Map version (16px) */
-
-.protective-marker-shape {
+.symbol {
     position: relative;
+    display: block;
     width: 16px;
     height: 16px;
-    background: rgba(40, 40, 40, 0.85);
-    clip-path: var(--shape-path);
-    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.22));
-}
-
-/* Legend version (14px) */
-
-.protective-legend-symbol {
-    position: relative;
-    float: left;
-    width: 14px;
-    height: 14px;
-    margin: 4px 8px 0 2px;
-    background: rgba(40, 40, 40, 0.85);
+    background: #fff;
     clip-path: var(--shape-path);
 }
 
-/* Colored fill, shared by both versions */
-
-.protective-marker-shape::after,
-.protective-legend-symbol::after {
+.symbol::after {
     content: "";
     position: absolute;
     inset: 1.5px;
@@ -392,7 +613,7 @@ input,
 
 
 /* ==========================================================================
-   8. NEIGHBORHOOD LABELS
+   7. NEIGHBORHOOD LABELS
    Text size and position are set by js/labels.js.
    ========================================================================== */
 
@@ -400,7 +621,8 @@ input,
     background: transparent;
     border: none;
     box-shadow: none;
-    color: #000000;
+    color: var(--ink);
+    text-shadow: 0 0 3px #fff, 0 0 3px #fff;
     white-space: normal;
     text-align: center;
     line-height: 1.05;
@@ -425,314 +647,169 @@ input,
     font-style: normal !important;
 }
 
-
 /* ==========================================================================
-   9. TOP 5 SCHOOL MARKERS
+   8. OTHER MAP MARKERS
    ========================================================================== */
 
-/* ---- On the map: white circle with a rank number (1 to 5) -------------- */
+/* Top 5 schools: colored circle with a rank number */
 
 .top-school-marker {
+    width: 22px;
+    height: 22px;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    box-shadow: 0 1px 5px rgba(0, 0, 0, 0.35);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 800;
+    line-height: 18px;
+    text-align: center;
+}
+
+/* Address search result */
+
+.pin {
     width: 18px;
     height: 18px;
-    background: #FFFFFF;
-    border: 2px solid #000000;
-    border-radius: 50%;
-    box-sizing: border-box;
+    border: 3px solid #fff;
+    border-radius: 50% 50% 50% 0;
+    background: var(--ink);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+    transform: rotate(-45deg);
+}
+
+/* ==========================================================================
+   9. POPUPS
+   ========================================================================== */
+
+.card-popup .leaflet-popup-content-wrapper {
+    padding: 0;
+    overflow: hidden;
+    border-radius: 10px;
+    box-shadow: 0 6px 22px rgba(15, 23, 42, 0.22);
+}
+
+.card-popup .leaflet-popup-content {
+    margin: 0;
+    font: inherit;
+    line-height: 1.35;
+    color: var(--ink);
+}
+
+.card-title {
+    padding: 8px 32px 8px 12px;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.card-body {
+    max-height: 300px;
+    overflow-y: auto;
+    padding: 6px 12px 9px;
+    font-size: 12.5px;
+}
+
+.card-row {
     display: flex;
-    align-items: center;
-    justify-content: center;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+    justify-content: space-between;
+    gap: 10px;
+    padding: 4px 0;
+    border-bottom: 1px dashed var(--line);
 }
 
-.top-school-marker .rank-number {
+.card-row:last-child {
+    border-bottom: 0;
+}
+
+.card-row span {
+    flex: none;
+    max-width: 50%;
+    color: var(--muted);
+}
+
+.card-row b {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-weight: 600;
+    text-align: right;
+}
+
+/* Long text goes under its label */
+
+.card-row.long {
     display: block;
-    font-family: var(--ui-font);
-    font-size: 11px;
-    font-weight: 900;
-    line-height: 1;
-    text-align: center;
-
-    /* Optical correction for Arial numerals */
-    transform: translateY(-0.2px);
 }
 
-.traditional-school-marker .rank-number {
-    color: #000000;
+.card-row.long b {
+    display: block;
+    margin-top: 2px;
+    font-weight: 400;
+    text-align: left;
 }
 
-.alternative-school-marker .rank-number {
-    color: #F50000;
-}
+/* Grey disc keeps the "x" visible on every title color */
 
-/* ---- In the legend: white circle with a letter (T or A) ---------------- */
-
-.school-rank-legend {
+.leaflet-container .card-popup a.leaflet-popup-close-button {
+    top: 6px;
+    right: 6px;
     width: 20px;
     height: 20px;
-    background: #FFFFFF;
-    border: 2px solid #000000;
     border-radius: 50%;
-    box-sizing: border-box;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    margin-right: 8px;
-    vertical-align: middle;
-    font-family: var(--ui-font);
-    font-size: 13px;
-    font-weight: 900;
-    line-height: 1;
+    background: rgba(255, 255, 255, 0.85);
+    color: var(--ink);
+    font: 15px/19px var(--ui-font);
 }
-
-.school-rank-legend .legend-letter {
-    display: block;
-    width: 100%;
-    text-align: center;
-    font: inherit;
-    line-height: 1;
-
-    /* Optical centering */
-    transform: translateY(-0.5px);
-}
-
-.traditional-school-legend {
-    color: #000000;
-}
-
-.alternative-school-legend {
-    color: #F50000;
-}
-
 
 /* ==========================================================================
-   10. ADDRESS SEARCH
+   10. SMALL SCREENS
    ========================================================================== */
 
-.address-search-control {
-    width: 330px;
-}
+@media (max-width: 820px) {
 
-.address-search-input {
-    width: 100%;
-    box-sizing: border-box;
-    height: 42px;
-    padding: 0 14px;
-    border: 1px solid transparent;
-    border-radius: var(--ui-radius);
-    outline: none;
-    font-family: var(--ui-font) !important;
-    font-size: 14px;
-    font-weight: 400;
-    letter-spacing: -0.01em;
-    color: var(--ui-text);
-    background: transparent;
-    transition:
-        border-color 0.15s ease,
-        box-shadow 0.15s ease;
-}
+    #side {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        min-width: 0;
+        padding-top: 60px;
+        visibility: hidden;
+        transform: translateX(-100%);
+        transition: transform 0.2s, visibility 0.2s;
+        z-index: 1100;
+    }
 
-.address-search-input::placeholder {
-    color: #86868b;
-}
+    .panel-open #side {
+        visibility: visible;
+        transform: none;
+    }
 
-.address-search-input:focus {
-    border-color: rgba(0, 122, 255, 0.55);
-    box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.12);
-}
+    #toggleSide {
+        display: block;
+        position: absolute;
+        top: 12px;
+        left: 12px;
+        min-height: 40px;
+        padding: 9px 14px;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        background: #fff;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+        color: var(--ink);
+        font-size: 14px;
+        font-weight: 600;
+        z-index: 1200;
+    }
 
-/* Dropdown list of suggestions */
+    .panel-open #toggleSide {
+        left: auto;
+        right: 12px;
+        border-color: var(--indigo);
+        background: var(--indigo);
+        color: #fff;
+    }
 
-.address-search-results {
-    display: none;
-    position: absolute;
-    top: calc(100% + 7px);
-    left: 0;
-    width: 100%;
-    max-height: 250px;
-    overflow: hidden;
-    border: 1px solid var(--ui-border);
-    border-radius: var(--ui-radius);
-    background: rgba(255, 255, 255, 0.98);
-    box-shadow: var(--ui-shadow);
-    backdrop-filter: blur(18px);
-    -webkit-backdrop-filter: blur(18px);
-    z-index: 2000;
-}
-
-.address-search-result {
-    padding: 10px 13px;
-    border-bottom: 1px solid rgba(0, 0, 0, 0.07);
-    cursor: pointer;
-    font-family: var(--ui-font) !important;
-    font-size: 13px;
-    line-height: 1.35;
-    color: var(--ui-text);
-    transition: background 0.12s ease;
-}
-
-.address-search-result:last-child {
-    border-bottom: none;
-}
-
-.address-search-result:hover {
-    background: #f5f5f7;
-}
-
-/* "Searching..." / "No nearby addresses found." */
-
-.address-search-status {
-    padding: 11px 13px;
-    font-size: 13px;
-    color: var(--ui-secondary-text);
-}
-
-
-/* ==========================================================================
-   11. ZOOM BUTTONS
-   ========================================================================== */
-
-.leaflet-bar {
-    border: 1px solid var(--ui-border) !important;
-    border-radius: 10px !important;
-    box-shadow: var(--ui-shadow) !important;
-    overflow: hidden;
-}
-
-.leaflet-bar a {
-    width: 32px !important;
-    height: 32px !important;
-    line-height: 32px !important;
-    border: none !important;
-    border-bottom: 1px solid var(--ui-border) !important;
-    background: var(--ui-background) !important;
-    color: var(--ui-text) !important;
-    font-family: var(--ui-font) !important;
-    font-weight: 400 !important;
-    transition: background 0.15s ease;
-}
-
-.leaflet-bar a:last-child {
-    border-bottom: none !important;
-}
-
-.leaflet-bar a:hover {
-    background: #f5f5f7 !important;
-}
-
-
-/* ==========================================================================
-   12. POPUPS
-   ========================================================================== */
-
-.leaflet-popup-content-wrapper {
-    border: 1px solid var(--ui-border);
-    border-radius: 14px;
-    background: rgba(255, 255, 255, 0.97);
-    box-shadow:
-        0 4px 14px rgba(0, 0, 0, 0.10),
-        0 12px 34px rgba(0, 0, 0, 0.10);
-    backdrop-filter: blur(18px);
-    -webkit-backdrop-filter: blur(18px);
-}
-
-.leaflet-popup-content {
-    margin: 14px 16px;
-    font-size: 13px;
-    line-height: 1.55;
-    letter-spacing: -0.005em;
-    color: var(--ui-text);
-}
-
-.leaflet-popup-content strong {
-    font-weight: 650;
-}
-
-.leaflet-popup-content a {
-    color: #007aff;
-    text-decoration: none;
-    font-weight: 500;
-}
-
-.leaflet-popup-content a:hover {
-    text-decoration: underline;
-}
-
-.leaflet-popup-tip {
-    background: rgba(255, 255, 255, 0.97);
-    box-shadow: none;
-}
-
-/* Round "x" close button */
-
-.leaflet-container a.leaflet-popup-close-button {
-    top: 7px;
-    right: 7px;
-    width: 26px;
-    height: 26px;
-    padding: 0;
-    border-radius: 50%;
-    color: #86868b;
-    font-family: var(--ui-font) !important;
-    font-size: 19px;
-    font-weight: 400;
-    line-height: 24px;
-    transition:
-        background 0.15s ease,
-        color 0.15s ease;
-}
-
-.leaflet-container a.leaflet-popup-close-button:hover {
-    background: #f2f2f7;
-    color: #1d1d1f;
-}
-
-
-/* ==========================================================================
-   13. SCROLLBARS
-   Thin, subtle scrollbars inside the scrollable panels.
-   ========================================================================== */
-
-.leaflet-control-layers,
-.info.legend,
-.address-search-results {
-    scrollbar-width: thin;
-    scrollbar-color: rgba(0, 0, 0, 0.22) transparent;
-}
-
-.leaflet-control-layers::-webkit-scrollbar,
-.info.legend::-webkit-scrollbar,
-.address-search-results::-webkit-scrollbar {
-    width: 7px;
-}
-
-.leaflet-control-layers::-webkit-scrollbar-track,
-.info.legend::-webkit-scrollbar-track,
-.address-search-results::-webkit-scrollbar-track {
-    background: transparent;
-}
-
-.leaflet-control-layers::-webkit-scrollbar-thumb,
-.info.legend::-webkit-scrollbar-thumb,
-.address-search-results::-webkit-scrollbar-thumb {
-    background: rgba(0, 0, 0, 0.20);
-    border: 2px solid transparent;
-    border-radius: 10px;
-    background-clip: padding-box;
-}
-
-
-/* ==========================================================================
-   14. ATTRIBUTION
-   ========================================================================== */
-
-.leaflet-control-attribution {
-    padding: 3px 7px !important;
-    border-radius: 7px 0 0 0;
-    background: rgba(255, 255, 255, 0.82) !important;
-    font-family: var(--ui-font) !important;
-    font-size: 10px !important;
-    color: var(--ui-secondary-text);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
+    .leaflet-control-scale {
+        display: none;
+    }
 }

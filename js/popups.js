@@ -9,8 +9,8 @@
 //         address(["ADDRESS_LI", "CITY", "STATE", "ZIP"])
 //     ]
 //
-// This file turns such a list into the popup's HTML. It replaces the twenty
-// hand-written popup functions the map used to have.
+// This file turns such a list into a card: a colored title bar with one
+// "label ... value" line per row.
 //
 // CONTENTS
 //   1. Row helpers ......... field(), address(), link()   (used in config.js)
@@ -73,6 +73,12 @@ const SHOW_RULES = {
 };
 
 function shouldShow(rule = "truthy", value) {
+
+    // Some of the source files spell out empty values as "<Null>"
+    if (value === "<Null>") {
+        return false;
+    }
+
     return typeof rule === "function"
         ? rule(value)
         : SHOW_RULES[rule](value);
@@ -120,7 +126,42 @@ export const ensureHttps = url =>
 // 4. POPUP BUILDER
 // ============================================================================
 
-const NO_INFORMATION = "<strong>No information available</strong>";
+// Makes text from the data files safe to place inside HTML.
+export const escapeHtml = value =>
+    String(value)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+
+// Values longer than this go under their label instead of beside it.
+const LONG_VALUE = 60;
+
+// One "label ... value" line of a card. "html" must already be safe.
+const lineHtml = (label, html, isLong = false) =>
+    '<div class="card-row' + (isLong ? ' long' : '') + '">' +
+    '<span>' + label + '</span><b>' + html + '</b></div>';
+
+// Black or white, whichever is easier to read on a "#rrggbb" background.
+function textColorOn(background) {
+
+    const [red, green, blue] = [1, 3, 5]
+        .map(start => parseInt(background.slice(start, start + 2), 16));
+
+    return 0.299 * red + 0.587 * green + 0.114 * blue > 150 ? "#0f172a" : "#ffffff";
+}
+
+// A card: colored title bar with lines below it.
+export function cardHtml(title, color, body) {
+    return (
+        '<div class="card">' +
+        '<div class="card-title" style="background:' + color +
+        ';color:' + textColorOn(color) + '">' + title + '</div>' +
+        '<div class="card-body">' + body + '</div>' +
+        '</div>'
+    );
+}
 
 // Reads a row's value from a feature's properties.
 function readValue(source, properties) {
@@ -151,7 +192,7 @@ function renderRow(row, properties) {
         if (shouldShow(row.show, state)) text += ", " + state;
         if (shouldShow(row.show, zip)) text += " " + zip;
 
-        return "<strong>Address:</strong> " + text + "<br>";
+        return lineHtml("Address", escapeHtml(text));
     }
 
     // ---- Website link -------------------------------------------------------
@@ -159,43 +200,31 @@ function renderRow(row, properties) {
 
         const url = row.url ? row.url(value) : value;
 
-        return (
-            '<strong>Website:</strong> ' +
-            '<a href="' + url + '" target="_blank" rel="noopener noreferrer">' +
-            row.text +
-            '</a><br>'
+        return lineHtml(
+            "Website",
+            '<a href="' + escapeHtml(url) + '" target="_blank" rel="noopener noreferrer">' +
+            row.text + '</a>'
         );
     }
 
-    // ---- Ordinary "Label: value" line ---------------------------------------
-    const text = row.format ? row.format(value) : value;
+    // ---- Ordinary "label: value" line ---------------------------------------
+    const text = (row.format ? row.format(value) : value) + (row.suffix || "");
 
-    return (
-        "<strong>" + row.label + ":</strong> " +
-        text +
-        (row.suffix || "") +
-        "<br>"
-    );
+    return lineHtml(row.label, escapeHtml(text), text.length > LONG_VALUE);
 }
 
 // Turns a list of rows into a function that builds a popup for any feature.
 //
-//     const buildLibraryPopup = createPopupBuilder(POPUPS.library);
-//     layer.bindPopup(buildLibraryPopup(feature));
-export function createPopupBuilder(rows) {
+//     const buildPopup = createPopupBuilder(POPUPS.library, "Libraries", "#8A2BE2");
+//     layer.bindPopup(buildPopup(feature));
+export function createPopupBuilder(rows, title, color) {
 
     return function (feature) {
 
-        const properties = feature.properties;
+        const body = rows
+            .map(row => renderRow(row, feature.properties || {}))
+            .join("");
 
-        if (!properties) {
-            return NO_INFORMATION;
-        }
-
-        return (
-            "<div>" +
-            rows.map(row => renderRow(row, properties)).join("") +
-            "</div>"
-        );
+        return cardHtml(title, color, body || "No information available");
     };
 }

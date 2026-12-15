@@ -85,16 +85,12 @@ export function riskColor(score) {
 // ============================================================================
 
 // HTML for one colored shape. Used for the map markers here and for the
-// legend in js/legend.js, so the two always match.
-//
-//   cssClass  "protective-marker-shape" (map) or
-//             "protective-legend-symbol" (legend)
-export function symbolHtml(cssClass, color, shape, tag = "div") {
+// layer list in js/sidebar.js, so the two always match.
+export function symbolHtml(color, shape) {
 
     return (
-        '<' + tag + ' class="' + cssClass + ' protective-shape-' + shape + '" ' +
-        'style="--marker-color:' + color + ';">' +
-        '</' + tag + '>'
+        '<span class="symbol protective-shape-' + shape + '" ' +
+        'style="--marker-color:' + color + ';"></span>'
     );
 }
 
@@ -109,9 +105,11 @@ export function symbolHtml(cssClass, color, shape, tag = "div") {
 // Attaches the layer's popup to each feature, if the layer has one.
 function popupBinder(config) {
 
-    const buildPopup = config.popup
-        ? createPopupBuilder(config.popup)
-        : () => config.popupText;
+    const buildPopup = createPopupBuilder(
+        config.popup,
+        config.popupTitle || config.label,
+        config.color
+    );
 
     return function (feature, layer) {
         layer.bindPopup(buildPopup(feature), { pane: POPUP_PANE });
@@ -151,8 +149,7 @@ function createRiskPolygons(config, data) {
 
 function createPolygons(config, data) {
 
-    const hasPopup = config.popup || config.popupText;
-    const bindPopup = hasPopup ? popupBinder(config) : null;
+    const bindPopup = config.popup ? popupBinder(config) : null;
 
     return L.geoJSON(data, {
         pane: config.pane,
@@ -223,11 +220,10 @@ function createRankedPoints(config, sourceData) {
                 icon: L.divIcon({
                     className: "",
                     html:
-                        '<div class="top-school-marker ' + config.markerClass + '">' +
-                        '<span class="rank-number">' + rank + '</span>' +
-                        '</div>',
-                    iconSize: [18, 18],
-                    iconAnchor: [9, 9],
+                        '<div class="top-school-marker" style="background:' +
+                        config.color + '">' + rank + '</div>',
+                    iconSize: [22, 22],
+                    iconAnchor: [11, 11],
                     popupAnchor: [0, -11]
                 })
             });
@@ -243,7 +239,7 @@ function createSymbolPoints(config, data) {
     // Every point in a layer looks the same, so one icon is shared by all.
     const icon = L.divIcon({
         className: "protective-div-icon",
-        html: symbolHtml("protective-marker-shape", config.color, config.shape),
+        html: symbolHtml(config.color, config.shape),
         iconSize: [16, 16],
         iconAnchor: [8, 8],
         popupAnchor: [0, -8]
@@ -255,6 +251,32 @@ function createSymbolPoints(config, data) {
             L.marker(latlng, { pane: "pointPane", icon: icon }),
         onEachFeature: popupBinder(config)
     });
+}
+
+// ---- The fade over everything outside Denver -------------------------------
+
+// The county boundary file also holds slivers of neighboring counties, so
+// only the polygons marked "Denver" are cut out of the mask.
+export function createOutsideMask(countyData) {
+
+    const world = [[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]];
+
+    const denverRings = countyData.features
+        .filter(feature => feature.properties.COUNTY === "Denver")
+        .flatMap(({ geometry }) =>
+            geometry.type === "Polygon"
+                ? geometry.coordinates
+                : geometry.coordinates.flat()
+        );
+
+    return L.geoJSON(
+        { type: "Polygon", coordinates: [world, ...denverRings] },
+        {
+            pane: "maskPane",
+            interactive: false,
+            style: { stroke: false, fillColor: "#ffffff", fillOpacity: 0.6 }
+        }
+    );
 }
 
 // Which builder handles which layer type.
@@ -320,6 +342,7 @@ function addHoverResponse(layerGroup) {
             typeof layer.getRadius === "function"
         ) {
             const originalRadius = layer.getRadius();
+            const originalWeight = layer.options.weight;
 
             layer.on("mouseover", function () {
                 this.setRadius(originalRadius + 2);
@@ -328,7 +351,7 @@ function addHoverResponse(layerGroup) {
 
             layer.on("mouseout", function () {
                 this.setRadius(originalRadius);
-                this.setStyle({ weight: 1 });
+                this.setStyle({ weight: originalWeight });
             });
 
             return;

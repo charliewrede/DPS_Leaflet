@@ -417,7 +417,7 @@ export function setUpNeighborhoodLabels(map, neighborhoods, layers, labelField) 
     }
 
     // Re-fit the labels shortly after the map changes
-    map.on("zoomend moveend overlayadd overlayremove", function () {
+    map.on("zoomend moveend layerschange", function () {
         setTimeout(updateNeighborhoodLabels, 50);
     });
 

@@ -3,7 +3,7 @@
 //
 // Everything that is specific to THIS map lives in this file: which data
 // files to load, what each layer is called, its color and symbol, what its
-// popup says, and how the layer list and legend are arranged.
+// popup says, and how the layer list is arranged.
 //
 // The other files in js/ are the "engine". They read this file and build
 // the map from it, and they should rarely need to change.
@@ -11,17 +11,16 @@
 // CONTENTS
 //   1. Map settings ........ starting view, basemap, drawing order (panes)
 //   2. Address search ...... Geoapify key and search area
-//   3. Risk color scale .... the yellow-to-red ramp for tracts and schools
+//   3. Risk color scale .... the pale yellow-to-red ramp for tracts and schools
 //   4. Popups .............. the rows shown in each kind of popup
 //   5. Layers .............. one entry per layer on the map
 //   6. Layer groups ........ the collapsible groups ("Food Access", ...)
-//   7. Layer control order . arrangement of the checkbox list (top left)
-//   8. Legend order ........ arrangement of the legend (bottom right)
+//   7. Layer list .......... arrangement of the layers in the sidebar
 //
 // TO ADD A NEW POINT LAYER
 //   1. Put its .geojson file in the Data folder.
 //   2. Add one entry to LAYERS (section 5). Copy "libraries" as a template.
-//   3. Add its id to LAYER_CONTROL_ORDER (section 7) and LEGEND (section 8).
+//   3. Add its id to LAYER_LIST (section 7), unless it belongs to a group.
 // ============================================================================
 
 import {
@@ -44,6 +43,14 @@ import {
 
 export const DATA_FOLDER = "Data/";
 
+// Address of one of Esri's public tile services.
+const esri = service =>
+    "https://server.arcgisonline.com/ArcGIS/rest/services/" + service +
+    "/MapServer/tile/{z}/{y}/{x}";
+
+const ESRI_CREDIT =
+    "Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors";
+
 export const MAP = {
 
     // Where the map starts before the data has loaded.
@@ -52,18 +59,45 @@ export const MAP = {
     zoom: 10,
     fitToLayer: "censusTracts",
 
-    basemap: {
-        url: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
-        attribution: "&copy; OpenStreetMap contributors"
-    },
+    maxZoom: 19,
 
-    popupMaxWidth: 350
+    // The first one is shown when the map opens. Layers in "baseLabelPane"
+    // hold street and place names and are drawn above the census tracts.
+    basemaps: [
+        {
+            id: "light",
+            label: "Light",
+            layers: [
+                { url: esri("Canvas/World_Light_Gray_Base"), maxNativeZoom: 16, attribution: ESRI_CREDIT },
+                { url: esri("Canvas/World_Light_Gray_Reference"), maxNativeZoom: 16, pane: "baseLabelPane" }
+            ]
+        },
+        {
+            id: "streets",
+            label: "Streets",
+            layers: [
+                { url: esri("World_Street_Map"), attribution: ESRI_CREDIT }
+            ]
+        },
+        {
+            id: "satellite",
+            label: "Satellite",
+            layers: [
+                { url: esri("World_Imagery"), attribution: "Imagery &copy; Esri, Maxar, Earthstar Geographics" },
+                { url: esri("Reference/World_Boundaries_and_Places"), pane: "baseLabelPane" }
+            ]
+        }
+    ],
+
+    popupWidth: 290
 };
 
 // Panes control drawing order: a higher zIndex is drawn on top.
 // Listed here in the order they are created.
 export const PANES = [
+    { name: "maskPane",              zIndex: 250, clickThrough: true },
     { name: "censusPane",            zIndex: 300 },
+    { name: "baseLabelPane",         zIndex: 460, clickThrough: true },
     { name: "neighborhoodPane",      zIndex: 500 },
     { name: "boundaryPane",          zIndex: 700 },
     { name: "pointPane",             zIndex: 800 },
@@ -121,20 +155,20 @@ export const SEARCH = {
 // ============================================================================
 
 export const RISK_SCALE = [
-    { above: 0.8, color: "#F50000", label: "High" },
-    { above: 0.6, color: "#F53D00", label: "Moderate - High" },
-    { above: 0.4, color: "#F57A00", label: "Moderate" },
-    { above: 0.2, color: "#F5B800", label: "Low - Moderate" },
-    { above: null, color: "#F5F500", label: "Low" }
+    { above: 0.8, color: "#dc2626", label: "High" },
+    { above: 0.6, color: "#f97316", label: "Moderate - High" },
+    { above: 0.4, color: "#fbab18", label: "Moderate" },
+    { above: 0.2, color: "#fde047", label: "Low - Moderate" },
+    { above: null, color: "#fef9c3", label: "Low" }
 ];
 
 // Used when a score is missing or is not a number.
-export const NO_DATA_COLOR = "#808080";
+export const NO_DATA_COLOR = "#94a3b8";
 
 // The five census tracts with the highest SVI get their own color.
 export const TOP_TRACTS = {
     count: 5,
-    color: "#A80000",
+    color: "#7f1d1d",
     label: "Five Highest SVI Tracts"
 };
 
@@ -490,7 +524,7 @@ export const POPUPS = {
 // One entry per layer. Every entry has:
 //
 //   id       short name used to refer to the layer elsewhere in this file
-//   label    name shown in the layer control and legend
+//   label    name shown in the sidebar and as the title of its popups
 //   type     how it is drawn (see the list below)
 //   file     GeoJSON file in the Data folder
 //
@@ -500,7 +534,10 @@ export const POPUPS = {
 //   hover        false = no highlight when the mouse is over it
 //   group        the collapsible group it belongs to (section 6)
 //   popup        which popup from section 4 to use
-//   legendLabel  legend text, when it should differ from "label"
+//   popupTitle   popup title, when it should differ from "label"
+//   sub          small grey text under the name in the sidebar
+//   description  which text from js/descriptions.js its "i" button opens
+//   color        color of its symbol and of the title bar of its popups
 //   style        Leaflet drawing options (outline color, weight, fill, ...)
 //   filter       function that keeps only some features of the file, e.g.
 //                only the Denver metro rows of a statewide file
@@ -529,9 +566,12 @@ export const LAYERS = [
         pane: "censusPane",
         visible: true,
         scoreField: "SVI",
-        style: { weight: 0.25, opacity: 1, color: "#000000", fillOpacity: 0.8 },
+        style: { weight: 0.8, opacity: 0.45, color: "#7c2d12", fillOpacity: 0.65 },
+        color: "#b91c1c",
         popup: POPUPS.censusTract,
-        legendCaption: "Social Vulnerability Index (SVI) Score"
+        popupTitle: "Census Tract",
+        sub: "Social Vulnerability Index (SVI) score",
+        description: "svi"
     },
     {
         id: "countyBoundary",
@@ -541,21 +581,18 @@ export const LAYERS = [
         pane: "boundaryPane",
         visible: true,
         hover: false,
-        style: { color: "#000000", weight: 5, opacity: 1, fill: false },
-        legendLineWidth: 3,
-        popupText: "<strong>County Boundary</strong>"
+        style: { color: "#0f172a", weight: 2.5, opacity: 1, fill: false }
     },
     {
         id: "neighborhoods",
         label: "Neighborhoods",
-        legendLabel: "Neighborhood Boundary",
         type: "outline",
         file: "Neighborhoods.geojson?v=2",
         pane: "neighborhoodPane",
         visible: true,
         hover: false,
-        style: { color: "#000000", weight: 2, opacity: 1, fill: false },
-        legendLineWidth: 2,
+        style: { color: "#3730a3", weight: 1.3, opacity: 0.75, dashArray: "7 5", fill: false },
+        sub: "Names appear as you zoom in",
 
         // Draws each neighborhood's name on the map (see js/labels.js).
         labelField: "NBHD_NAME"
@@ -571,9 +608,12 @@ export const LAYERS = [
         pane: "pointPane",
         visible: true,
         scoreField: "SRI_score",
-        style: { radius: 6, color: "#000000", weight: 1, fillOpacity: 1 },
+        style: { radius: 6, color: "#0f172a", weight: 1.3, fillOpacity: 1 },
+        color: "#1e3a8a",
         popup: POPUPS.school,
-        legendCaption: "School Risk Index (SRI) Score"
+        popupTitle: "School",
+        sub: "School Risk Index (SRI) score",
+        description: "sri"
     },
 
     // The two "Top 5" layers have no file of their own. They are picked out
@@ -589,9 +629,8 @@ export const LAYERS = [
         count: 5,
         pane: "topSchoolPane",
         visible: true,
-        markerClass: "traditional-school-marker",
-        legendClass: "traditional-school-legend",
-        legendLetter: "T",
+        color: "#3730a3",
+        sub: "Highest SRI scores, excluding online schools",
         popup: POPUPS.school
     },
     {
@@ -604,9 +643,8 @@ export const LAYERS = [
         count: 5,
         pane: "topSchoolPane",
         visible: true,
-        markerClass: "alternative-school-marker",
-        legendClass: "alternative-school-legend",
-        legendLetter: "A",
+        color: "#be185d",
+        sub: "Highest SRI scores, excluding online schools",
         popup: POPUPS.school
     },
 
@@ -618,12 +656,15 @@ export const LAYERS = [
         type: "polygons",
         file: "Parks.geojson",
         pane: "protectivePolygonPane",
-        style: { color: "#2E8B57", weight: 2, opacity: 1, fillColor: "#66C266", fillOpacity: 0.65 },
+        style: { color: "#047857", weight: 1, opacity: 0.9, fillColor: "#10b981", fillOpacity: 0.5 },
+        color: "#047857",
         popup: POPUPS.park
     },
     {
         id: "sudFacilities",
-        label: "SUD Facilities",
+        label: "SUD Treatment Facilities",
+        sub: "Substance use disorder services",
+        description: "sud",
         type: "symbolPoints",
         file: "SUD_Facilities.geojson",
         color: "#0070FF",
@@ -916,77 +957,47 @@ export const GROUPS = {
 
 
 // ============================================================================
-// 7. LAYER CONTROL ORDER
+// 7. LAYER LIST
 //
-// Top-to-bottom order of the checkbox list. Each line is either a layer id
-// or { group: ... }, which adds a collapsible group with a "select all" box.
+// The sidebar's layer list, from top to bottom. Each section has a title and
+// its "items": layer ids, or { group: ... } for a fold-out group with one
+// switch for all of its layers.
+//
+//   description  which text from js/descriptions.js the title's "i" opens
+//   riskKey      true = show the Low-to-High color key under the section
+//   community    used instead of "items" for the community layers, so that
+//                the "Citywide" figures can count them
 // ============================================================================
 
-export const LAYER_CONTROL_ORDER = [
-    "censusTracts",
-    "countyBoundary",
-    "neighborhoods",
-    "schools",
-    "traditionalSchools",
-    "alternativeSchools",
-    "parks",
-    "sudFacilities",
-    "swimmingPools",
-    "libraries",
-    "skateparks",
-    "amphitheaters",
-    "artCulturalCenters",
-    { group: "recreationCenters" },
-    { group: "foodAccess" },
-    { group: "recreationCourts" },
-    { group: "afterschoolPrograms" },
-    { group: "healthFacilities" }
-];
-
-
-// ============================================================================
-// 8. LEGEND ORDER
-//
-// The legend is a list of sections. A section, and each line inside it,
-// appears only while the matching layer is switched on.
-//
-//   "layerId"                       one line for that layer
-//   { layer: ..., ownLine: true }   same, wrapped in its own block
-//   { group: ... }                  a sub-heading with its layers indented
-// ============================================================================
-
-export const LEGEND = [
+export const LAYER_LIST = [
     {
-        title: "Census Tracts",
-        items: ["censusTracts"]
+        title: "Vulnerability and risk",
+        items: ["censusTracts", "schools", "traditionalSchools", "alternativeSchools"],
+        riskKey: true
     },
     {
-        title: "Schools",
-        items: ["schools"]
+        title: "Treatment",
+        items: ["sudFacilities"]
     },
     {
-        title: "School Types",
-        items: ["traditionalSchools", "alternativeSchools"]
+        title: "Additional community layers",
+        description: "community",
+        community: [
+            "parks",
+            "libraries",
+            "swimmingPools",
+            "skateparks",
+            "amphitheaters",
+            "artCulturalCenters",
+            { group: "recreationCenters" },
+            { group: "recreationCourts" },
+            { group: "foodAccess" },
+            { group: "afterschoolPrograms" },
+            { group: "healthFacilities" }
+        ]
     },
     {
         title: "Boundaries",
         items: ["countyBoundary", "neighborhoods"]
-    },
-    {
-        title: "Protective Layers",
-        items: [
-            "parks",
-            { layer: "sudFacilities", ownLine: true },
-            "swimmingPools",
-            "libraries",
-            "skateparks",
-            "amphitheaters",
-            "artCulturalCenters",
-            { group: "foodAccess" },
-            { group: "recreationCenters" },
-            { group: "afterschoolPrograms" },
-            { group: "recreationCourts" },
-            { group: "healthFacilities" }
-        ]
     }
 ];

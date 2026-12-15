@@ -1,61 +1,61 @@
 // ============================================================================
 // MAIN
 //
-// The starting point. This file contains no details of its own: it runs the
-// steps that build the map, in order, using the other files in this folder.
+// The starting point. This file runs the steps that build the map, in order,
+// using the other files in this folder.
 //
-//   config.js ..... what is on this map (layers, colors, popups, legend)
-//   layers.js ..... loads the data and draws the layers
-//   popups.js ..... builds popup text
-//   labels.js ..... places the neighborhood name labels
-//   controls.js ... layer checkbox list and the show / hide switches
-//   legend.js ..... the legend
-//   search.js ..... the address search box
+//   config.js ........ what is on this map (layers, colors, popups)
+//   descriptions.js .. the text behind the "i" buttons, and the sources
+//   layers.js ........ loads the data and draws the layers
+//   popups.js ........ builds popup text
+//   labels.js ........ places the neighborhood name labels
+//   sidebar.js ....... fills in the sidebar
+//   search.js ........ the address search box
 //
 // STEPS
-//   1. Create the map and basemap
-//   2. Add the address search box
-//   3. Create the panes (drawing order)
-//   4. Load the data, then:
-//        a. build the layers
-//        b. set up neighborhood labels
-//        c. show the starting layers and zoom to the data
-//        d. add the layer control, the legend and their switches
-//        e. keep the legend up to date
+//   1. Create the map
+//   2. Create the panes (drawing order)
+//   3. Add the basemaps
+//   4. Fill in the parts of the sidebar that do not need data
+//   5. Load the data, then build everything that depends on it
 // ============================================================================
 
 import { MAP, PANES, LAYERS } from "./config.js";
 
-import { loadLayerData, createLayers } from "./layers.js";
+import { loadLayerData, createLayers, createOutsideMask } from "./layers.js";
 import { setUpNeighborhoodLabels } from "./labels.js";
-import { addLayerControl, addPanelSwitch, positionPanelSwitches } from "./controls.js";
-import { addLegend } from "./legend.js";
+import {
+    addStats,
+    addBasemapButtons,
+    addLayerList,
+    addSources,
+    addPanelButton
+} from "./sidebar.js";
 import { addAddressSearch } from "./search.js";
 
 
 // ============================================================================
-// 1. CREATE THE MAP AND BASEMAP
+// 1. CREATE THE MAP
 // ============================================================================
 
-const map = L.map("map").setView(MAP.center, MAP.zoom);
+const map = L.map("map", {
+    zoomControl: false,
+    maxZoom: MAP.maxZoom
+}).setView(MAP.center, MAP.zoom);
 
-// Keep popup widths readable
-L.Popup.mergeOptions({ maxWidth: MAP.popupMaxWidth });
+L.control.zoom({ position: "topright" }).addTo(map);
+L.control.scale({ position: "bottomright", metric: false }).addTo(map);
 
-L.tileLayer(MAP.basemap.url, {
-    attribution: MAP.basemap.attribution
-}).addTo(map);
+// Keep popup widths readable, and use the card look from css/styles.css
+L.Popup.mergeOptions({
+    maxWidth: MAP.popupWidth,
+    minWidth: MAP.popupWidth,
+    className: "card-popup"
+});
 
 
 // ============================================================================
-// 2. ADD THE ADDRESS SEARCH BOX
-// ============================================================================
-
-addAddressSearch(map);
-
-
-// ============================================================================
-// 3. CREATE THE PANES
+// 2. CREATE THE PANES
 // A higher zIndex is drawn on top of a lower one.
 // ============================================================================
 
@@ -73,18 +73,67 @@ PANES.forEach(pane => {
 
 
 // ============================================================================
-// 4. LOAD THE DATA, THEN BUILD EVERYTHING THAT DEPENDS ON IT
+// 3. ADD THE BASEMAPS
+// ============================================================================
+
+// Each basemap is one or more tile layers (a background, sometimes with
+// separate street names on top). Only one basemap is shown at a time.
+function createBasemaps() {
+
+    const tiles = {};
+
+    MAP.basemaps.forEach(({ id, layers }) => {
+        tiles[id] = layers.map(({ url, ...options }) =>
+            L.tileLayer(url, { maxZoom: MAP.maxZoom, ...options }));
+    });
+
+    let current = null;
+
+    function show(id) {
+
+        if (current) {
+            tiles[current].forEach(layer => map.removeLayer(layer));
+        }
+
+        current = id;
+        tiles[id].forEach(layer => layer.addTo(map));
+    }
+
+    show(MAP.basemaps[0].id);
+
+    return { options: MAP.basemaps, show, current: () => current };
+}
+
+const basemaps = createBasemaps();
+
+
+// ============================================================================
+// 4. FILL IN THE PARTS OF THE SIDEBAR THAT DO NOT NEED DATA
+// ============================================================================
+
+addBasemapButtons(basemaps);
+addSources();
+
+const panel = addPanelButton(map);
+
+// On a phone, choosing an address closes the sidebar to reveal the map
+addAddressSearch(map, document.getElementById("search"), panel.close);
+
+
+// ============================================================================
+// 5. LOAD THE DATA, THEN BUILD EVERYTHING THAT DEPENDS ON IT
 // ============================================================================
 
 loadLayerData()
     .then(function (data) {
 
-        // ---- a. Build the layers -------------------------------------------
-        // "layers" holds every layer by id, e.g. layers.schools
+        // Fade everything outside Denver
+        createOutsideMask(data.countyBoundary).addTo(map);
 
+        // "layers" holds every layer by id, e.g. layers.schools
         const layers = createLayers(data);
 
-        // ---- b. Set up neighborhood labels ---------------------------------
+        // ---- Neighborhood labels -------------------------------------------
 
         const labelledLayer = LAYERS.find(config => config.labelField);
 
@@ -95,7 +144,7 @@ loadLayerData()
             labelledLayer.labelField
         );
 
-        // ---- c. Show the starting layers and zoom to the data --------------
+        // ---- Show the starting layers and zoom to the data -----------------
 
         LAYERS
             .filter(config => config.visible)
@@ -109,45 +158,15 @@ loadLayerData()
 
         setTimeout(updateLabels, 100);
 
-        // ---- d. Add the layer control, the legend and their switches -------
+        // ---- Fill in the rest of the sidebar -------------------------------
 
-        const layerPanel = addLayerControl(map, layers);
-
-        addPanelSwitch(map, {
-            label: "Layers",
-            position: "topleft",
-            className: "layer-toggle-fixed",
-            panel: layerPanel
-        });
-
-        const legend = addLegend(map, layers);
-
-        addPanelSwitch(map, {
-            label: "Legend",
-            position: "bottomright",
-            className: "legend-toggle-fixed",
-            panel: legend.container
-        });
-
-        const positionSwitches = () =>
-            positionPanelSwitches(layerPanel, legend.container);
-
-        window.addEventListener("resize", positionSwitches);
-
-        // ---- e. Keep the legend up to date ---------------------------------
-
-        legend.update();
-        positionSwitches();
-
-        map.on("overlayadd", function () {
-            legend.update();
-            positionSwitches();
-        });
-
-        map.on("overlayremove", function () {
-            legend.update();
-        });
+        addStats(layers);
+        addLayerList(map, layers);
     })
     .catch(function (error) {
+
         console.error("ERROR LOADING MAP DATA:", error);
+
+        document.getElementById("layers").innerHTML =
+            '<div class="hint">The map data could not be loaded. Try refreshing the page.</div>';
     });

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 
 <!--
     DENVER SOCIAL VULNERABILITY MAP
@@ -7,17 +7,18 @@
     This page is only the frame. The map itself is built by the files below:
 
         css/styles.css ..... how everything looks
-        js/config.js ....... what is on the map: layers, colors, popups, legend
+        js/config.js ....... what is on the map: layers, colors, popups
+        js/descriptions.js . the text behind the "i" buttons, and the sources
         js/main.js ......... the starting point; builds the map step by step
         js/layers.js ....... loads the data and draws the layers
         js/popups.js ....... builds popup text
         js/labels.js ....... places the neighborhood name labels
-        js/controls.js ..... layer checkbox list and show / hide switches
-        js/legend.js ....... the legend
+        js/sidebar.js ...... fills in the sidebar (layer list, figures, sources)
         js/search.js ....... the address search box
         Data/ .............. the GeoJSON files
 
     To change WHAT the map shows, edit js/config.js.
+    To change the DESCRIPTIONS, edit js/descriptions.js.
     To change HOW it looks, edit css/styles.css.
 
     The page must be opened through a web server (for example the VS Code
@@ -26,10 +27,11 @@
 
 <head>
     <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Denver Social Vulnerability Map</title>
 
-    <!-- Leaflet (the map library) and the tree-style layer control -->
+    <!-- Leaflet (the map library) -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <link rel="stylesheet" href="https://unpkg.com/leaflet.control.layers.tree@1.2.0/L.Control.Layers.Tree.css" />
 
     <!-- This map's own styles -->
     <link rel="stylesheet" href="css/styles.css" />
@@ -37,12 +39,57 @@
 
 <body>
 
-    <!-- Leaflet draws the map inside this element -->
-    <div id="map"></div>
+    <div id="app">
 
-    <!-- Leaflet (the map library) and the tree-style layer control -->
+        <aside id="side">
+
+            <header>
+                <div class="kicker">Census tracts · Schools · Resources</div>
+                <h1>Denver Social Vulnerability Map</h1>
+                <p>Social vulnerability by <b>census tract</b>, risk scores for <b>schools</b> serving
+                    grades 6–12, and the treatment and community resources around them.</p>
+            </header>
+
+            <section>
+                <h2>Find an address</h2>
+                <div id="search" class="search"></div>
+                <div class="hint">Or click anything on the map for details. Hovering highlights it.</div>
+            </section>
+
+            <section>
+                <h2>Citywide</h2>
+                <div id="stats" class="stats"></div>
+            </section>
+
+            <section>
+                <h2>Map layers</h2>
+                <div id="basemaps" class="basemaps"></div>
+                <div id="layers">
+                    <div class="hint">Loading map data…</div>
+                </div>
+            </section>
+
+            <section>
+                <h2>About the data</h2>
+                <details>
+                    <summary>Sources</summary>
+                    <ol id="sources" class="sources"></ol>
+                </details>
+                <div class="hint">Methods and limitations are under the ⓘ buttons in the layer list.</div>
+            </section>
+
+        </aside>
+
+        <!-- Leaflet draws the map inside this element -->
+        <div id="map"></div>
+
+        <!-- Phones only: opens and closes the sidebar -->
+        <button id="toggleSide" type="button" aria-controls="side" aria-expanded="false">☰ Panel</button>
+
+    </div>
+
+    <!-- Leaflet (the map library) -->
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script src="https://unpkg.com/leaflet.control.layers.tree@1.2.0/L.Control.Layers.Tree.js"></script>
 
     <!-- This map's own code. main.js loads the other js files itself. -->
     <script type="module" src="js/main.js"></script>
