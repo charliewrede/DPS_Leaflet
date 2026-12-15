@@ -3,15 +3,16 @@
 //
 // Fills in the panel on the left of the map. The fixed parts (title, section
 // headings) are in index.html; everything that depends on the data or on
-// js/config.js is built here. The layer list doubles as the legend.
+// js/config.js is built here, along with the legend on the map.
 //
 // CONTENTS
 //   1. Symbols ............. the small swatch beside each layer name
 //   2. Citywide figures .... addStats()
 //   3. Basemap buttons ..... addBasemapButtons()
 //   4. Layer list .......... addLayerList()
-//   5. Sources ............. addSources()
-//   6. Small screens ....... addPanelButton()
+//   5. Legend on the map ... addLegend()
+//   6. Sources ............. addSources()
+//   7. Small screens ....... addPanelButton()
 // ============================================================================
 
 import { LAYERS, GROUPS, LAYER_LIST, RISK_SCALE, TOP_TRACTS } from "./config.js";
@@ -335,7 +336,62 @@ export function addLayerList(map, layers) {
 
 
 // ============================================================================
-// 5. SOURCES
+// 5. LEGEND ON THE MAP
+// Lists only the layers that are switched on. Click its title to fold it.
+// ============================================================================
+
+export function addLegend(map, layers) {
+
+    const control = L.control({ position: "bottomleft" });
+
+    control.onAdd = () => {
+
+        const box = L.DomUtil.create("details", "map-legend");
+
+        // Starts folded on phones, where it would cover most of the map
+        box.open = window.innerWidth > 600;
+        box.innerHTML = "<summary>Legend</summary><div></div>";
+
+        L.DomEvent.disableClickPropagation(box);
+        L.DomEvent.disableScrollPropagation(box);
+
+        return box;
+    };
+
+    control.addTo(map);
+
+    const body = control.getContainer().querySelector("div");
+
+    // In the same order as the layer list
+    const ids = LAYER_LIST
+        .flatMap(section => section.items || section.community)
+        .flatMap(item =>
+            item.group ? groupLayers(item.group).map(config => config.id) : [item]);
+
+    function update() {
+
+        const visible = ids.map(layerConfig).filter(({ id }) => map.hasLayer(layers[id]));
+
+        const usesRiskColors = visible.some(config =>
+            config.type === "riskPolygons" || config.type === "riskPoints");
+
+        body.innerHTML = visible
+            .map(config => '<div class="legend-row">' + swatch(config) + config.label + '</div>')
+            .join("") || '<div class="hint">No layers are on</div>';
+
+        if (usesRiskColors) {
+            body.prepend(riskKey());
+            body.prepend(createElement("legend-caption", "SVI and SRI score"));
+        }
+    }
+
+    map.on("layerschange", update);
+    update();
+}
+
+
+// ============================================================================
+// 6. SOURCES
 // ============================================================================
 
 export function addSources() {
@@ -348,7 +404,7 @@ export function addSources() {
 
 
 // ============================================================================
-// 6. SMALL SCREENS
+// 7. SMALL SCREENS
 // On a phone the sidebar covers the map and this button opens and closes it.
 // ============================================================================
 
@@ -358,7 +414,7 @@ export function addPanelButton(map) {
 
     function setPanel(open) {
         document.body.classList.toggle("panel-open", open);
-        button.textContent = open ? "✕ Show map" : "☰ Panel";
+        button.textContent = open ? "✕ Show map" : "☰ Layers";
         button.setAttribute("aria-expanded", open);
     }
 

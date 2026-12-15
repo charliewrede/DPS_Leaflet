@@ -28,6 +28,7 @@ import {
     addStats,
     addBasemapButtons,
     addLayerList,
+    addLegend,
     addSources,
     addPanelButton
 } from "./sidebar.js";
@@ -162,6 +163,7 @@ loadLayerData()
 
         addStats(layers);
         addLayerList(map, layers);
+        addLegend(map, layers);
     })
     .catch(function (error) {
 
