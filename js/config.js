@@ -11,7 +11,7 @@
 // CONTENTS
 //   1. Map settings ........ starting view, basemap, drawing order (panes)
 //   2. Address search ...... Geoapify key and search area
-//   3. Risk color scale .... the pale yellow-to-red ramp for tracts and schools
+//   3. Risk color scale .... the yellow-to-red ramp for tracts and schools
 //   4. Popups .............. the rows shown in each kind of popup
 //   5. Layers .............. one entry per layer on the map
 //   6. Layer groups ........ the collapsible groups ("Food Access", ...)
@@ -155,11 +155,11 @@ export const SEARCH = {
 // ============================================================================
 
 export const RISK_SCALE = [
-    { above: 0.8, color: "#dc2626", label: "High" },
-    { above: 0.6, color: "#f97316", label: "Moderate - High" },
-    { above: 0.4, color: "#fbab18", label: "Moderate" },
-    { above: 0.2, color: "#fde047", label: "Low - Moderate" },
-    { above: null, color: "#fef9c3", label: "Low" }
+    { above: 0.8, color: "#F50000", label: "High" },
+    { above: 0.6, color: "#F53D00", label: "Moderate - High" },
+    { above: 0.4, color: "#F57A00", label: "Moderate" },
+    { above: 0.2, color: "#F5B800", label: "Low - Moderate" },
+    { above: null, color: "#F5F500", label: "Low" }
 ];
 
 // Used when a score is missing or is not a number.
@@ -168,7 +168,7 @@ export const NO_DATA_COLOR = "#94a3b8";
 // The five census tracts with the highest SVI get their own color.
 export const TOP_TRACTS = {
     count: 5,
-    color: "#7f1d1d",
+    color: "#A80000",
     label: "Five Highest SVI Tracts"
 };
 
@@ -566,7 +566,7 @@ export const LAYERS = [
         pane: "censusPane",
         visible: true,
         scoreField: "SVI",
-        style: { weight: 0.8, opacity: 0.45, color: "#7c2d12", fillOpacity: 0.65 },
+        style: { weight: 0.5, opacity: 0.8, color: "#000000", fillOpacity: 0.8 },
         color: "#b91c1c",
         popup: POPUPS.censusTract,
         popupTitle: "Census Tract",
