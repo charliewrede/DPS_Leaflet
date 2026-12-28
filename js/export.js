@@ -14,7 +14,7 @@
 //   1. Page layout and drawing helpers
 //   2. Basemap tiles
 //   3. Map layers ............... polygons, lines, circles, symbols
-//   4. Neighborhood labels
+//   4. Placement .............. where things are; neighborhood labels
 //   5. Legend
 //   6. Scale bar, north arrow, credit box
 //   7. Building the image ....... exportMap()
@@ -298,23 +298,42 @@ function drawLayer(ctx, config, layer, view) {
 
 
 // ============================================================================
-// 4. NEIGHBORHOOD LABELS
+// 4. WHERE THINGS ARE, AND NEIGHBORHOOD LABELS
+//
+// Everything on the map is first measured in image pixels: the shapes and
+// the markers. The legend, scale bar and labels then look for room around
+// them.
+//
+// Each neighborhood name looks for a spot that is completely inside its
+// neighborhood and covers no marker, no other name and no part of the
+// layout (legend, scale bar, logo), as close to the neighborhood's middle as
+// possible. It shrinks, or breaks onto more lines, only when it has to. The
+// tightest neighborhoods are placed first, while there is most room.
 // ============================================================================
 
-// Projected outer rings and holes of a polygon's largest piece.
-function largestPart(shape, view) {
-
+// All the pieces of a polygon in image pixels: [[outer ring, holes...], ...]
+function projectedParts(shape, view) {
     const latlngs = shape.getLatLngs();
     const parts = L.LineUtil.isFlat(latlngs[0]) ? [latlngs] : latlngs;
+    return parts.map(part => part.map(ring => ring.map(view.toPixel)));
+}
 
-    const area = ring => Math.abs(ring.reduce((sum, point, index) => {
+function ringBox(ring) {
+    const xs = ring.map(p => p.x), ys = ring.map(p => p.y);
+    const x = Math.min(...xs), y = Math.min(...ys);
+    return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+}
+
+function ringArea(ring) {
+    return Math.abs(ring.reduce((sum, point, index) => {
         const next = ring[(index + 1) % ring.length];
         return sum + point.x * next.y - next.x * point.y;
     }, 0) / 2);
+}
 
-    return parts
-        .map(part => part.map(ring => ring.map(view.toPixel)))
-        .map(rings => ({ rings, area: area(rings[0]) }))
+function largestPart(shape, view) {
+    return projectedParts(shape, view)
+        .map(rings => ({ rings, area: ringArea(rings[0]) }))
         .sort((a, b) => b.area - a.area)[0];
 }
 
@@ -335,52 +354,68 @@ function inside(point, rings) {
     return isInside;
 }
 
-// How far the polygon reaches left/right and up/down from a point inside it.
-function spanAt(point, rings) {
-
-    const hits = { x: [], y: [] };
-
-    rings.forEach(ring => {
-        for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-            const a = ring[i], b = ring[j];
-            if ((a.y > point.y) !== (b.y > point.y)) {
-                hits.x.push(a.x + (point.y - a.y) * (b.x - a.x) / (b.y - a.y));
-            }
-            if ((a.x > point.x) !== (b.x > point.x)) {
-                hits.y.push(a.y + (point.x - a.x) * (b.y - a.y) / (b.x - a.x));
-            }
+// Is the whole box inside the polygon? Tests its corners, edge middles and
+// a few points along its long edges.
+function boxInside(box, rings) {
+    for (const fx of [0, 0.25, 0.5, 0.75, 1]) {
+        for (const fy of [0, 0.5, 1]) {
+            if (!inside({ x: box.x + box.w * fx, y: box.y + box.h * fy }, rings)) return false;
         }
-    });
-
-    const span = (values, center) => {
-        const before = Math.max(...values.filter(v => v <= center), -Infinity);
-        const after = Math.min(...values.filter(v => v > center), Infinity);
-        return 2 * Math.min(center - before, after - center);
-    };
-
-    return { w: span(hits.x, point.x), h: span(hits.y, point.y) };
+    }
+    return true;
 }
 
-// The point inside the polygon with the most room around it.
-function roomiestPoint(rings) {
+// Size of a marker on the page, as a box (half of its width each way).
+function markerRadius(config, shape, view) {
+    if (shape instanceof L.CircleMarker) return shape.getRadius() * view.markerScale;
+    if (config.type === "rankedPoints") return 23 * view.markerScale / 2;
+    return 8 * view.markerScale;
+}
 
-    const xs = rings[0].map(p => p.x), ys = rings[0].map(p => p.y);
-    const left = Math.min(...xs), top = Math.min(...ys);
-    const width = Math.max(...xs) - left, height = Math.max(...ys) - top;
+// The visible shapes and markers, in image pixels.
+function buildDataIndex(map, layers, view) {
 
-    let best = null;
+    const polygons = [];
+    const points = [];
 
-    for (let i = 1; i < 16; i++) {
-        for (let j = 1; j < 16; j++) {
-            const point = { x: left + width * i / 16, y: top + height * j / 16 };
-            if (!inside(point, rings)) continue;
-            const span = spanAt(point, rings);
-            const room = Math.min(span.w / 2.5, span.h);    // labels are wide
-            if (!best || room > best.room) best = { point, span, room };
+    LAYERS.filter(config => map.hasLayer(layers[config.id])).forEach(config => {
+        layers[config.id].eachLayer(shape => {
+            if (shape instanceof L.Polygon) {
+                projectedParts(shape, view).forEach(rings =>
+                    polygons.push({ rings, box: ringBox(rings[0]) }));
+            } else if (shape.getLatLng) {
+                const p = view.toPixel(shape.getLatLng());
+                const r = markerRadius(config, shape, view);
+                points.push({ x: p.x - r, y: p.y - r, w: 2 * r, h: 2 * r });
+            }
+        });
+    });
+
+    return { polygons, points };
+}
+
+// How much of the map's data a box would cover (lower is better): the share
+// of the box over a shape (0 to 100), plus 2 for every marker under it.
+function coverage(box, index, samples = 10) {
+
+    const nearby = index.polygons.filter(polygon => boxesOverlap(box, polygon.box));
+    let score = 0;
+
+    for (let i = 0; i < samples; i++) {
+        for (let j = 0; j < samples; j++) {
+            const point = { x: box.x + box.w * (i + 0.5) / samples, y: box.y + box.h * (j + 0.5) / samples };
+            if (nearby.some(polygon =>
+                point.x >= polygon.box.x && point.x <= polygon.box.x + polygon.box.w &&
+                point.y >= polygon.box.y && point.y <= polygon.box.y + polygon.box.h &&
+                inside(point, polygon.rings))) {
+                score += 100 / (samples * samples);
+            }
         }
     }
 
-    return best;
+    index.points.forEach(point => { if (boxesOverlap(box, point)) score += 2; });
+
+    return score;
 }
 
 function labelLayouts(name) {
@@ -394,68 +429,147 @@ function labelLayouts(name) {
     return layouts;
 }
 
-function drawNeighborhoodLabels(ctx, layer, field, view) {
+// Spots to try inside a polygon, nearest to its middle first. The middle is
+// the inside point with the most room around it.
+function candidateSpots(rings) {
+
+    const box = ringBox(rings[0]);
+    const steps = 22;
+    const spots = [];
+
+    for (let i = 0; i <= steps; i++) {
+        for (let j = 0; j <= steps; j++) {
+            const point = { x: box.x + box.w * i / steps, y: box.y + box.h * j / steps };
+            if (inside(point, rings)) spots.push(point);
+        }
+    }
+
+    // Room around a point: distance to the nearest edge
+    const room = point => {
+        let best = Infinity;
+        rings.forEach(ring => {
+            for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+                const a = ring[j], b = ring[i];
+                const dx = b.x - a.x, dy = b.y - a.y;
+                const t = Math.max(0, Math.min(1, ((point.x - a.x) * dx + (point.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+                best = Math.min(best, Math.hypot(point.x - a.x - t * dx, point.y - a.y - t * dy));
+            }
+        });
+        return best;
+    };
+
+    if (!spots.length) return { middle: null, spots };
+
+    const middle = spots.reduce((best, point) => {
+        const r = room(point);
+        return r > best.r ? { point, r } : best;
+    }, { point: null, r: -1 }).point;
+
+    spots.sort((a, b) =>
+        Math.hypot(a.x - middle.x, a.y - middle.y) - Math.hypot(b.x - middle.x, b.y - middle.y));
+
+    return { middle, spots: [middle, ...spots] };
+}
+
+// Decides where every neighborhood name goes, then draws them.
+//   obstacles  boxes that names must not cover (markers, legend, ...)
+function drawNeighborhoodLabels(ctx, layer, field, view, obstacles) {
 
     const unit = view.unit;
-    const placed = [];
     const frame = view.frame;
+    const lineHeight = 1.05;
+    const padding = 3 * unit;
+    const placed = [];
 
+    const neighborhoods = [];
     layer.eachLayer(shape => {
-
         const name = shape.feature && shape.feature.properties[field];
-        if (!name) return;
+        const part = name && largestPart(shape, view);
+        if (part && boxesOverlap(ringBox(part.rings[0]), frame)) {
+            neighborhoods.push({ name, ...part });
+        }
+    });
 
-        const part = largestPart(shape, view);
-        const spot = part && roomiestPoint(part.rings);
-        if (!spot) return;
+    // Tightest first
+    neighborhoods.sort((a, b) => a.area - b.area);
 
-        const { point, span } = spot;
-        if (point.x < frame.x || point.x > frame.x + frame.w ||
-            point.y < frame.y || point.y > frame.y + frame.h) return;
+    const inFrame = box =>
+        box.x >= frame.x + padding && box.y >= frame.y + padding &&
+        box.x + box.w <= frame.x + frame.w - padding && box.y + box.h <= frame.y + frame.h - padding;
+
+    const blocked = box => placed.some(other => boxesOverlap(box, other));
+
+    neighborhoods.forEach(({ name, rings, area }) => {
+
+        const { spots } = candidateSpots(rings);
+        if (!spots.length) return;
 
         // Bigger neighborhoods get bigger names, as in the ArcGIS layouts
-        const preferred = Math.max(12 * unit, Math.min(30 * unit, Math.sqrt(part.area) * 0.1));
+        const preferred = Math.max(12 * unit, Math.min(30 * unit, Math.sqrt(area) * 0.1));
+        const smallest = 8 * unit;
+        const layouts = labelLayouts(name);
+
+        const measure = size => {
+            setFont(ctx, size);
+            return layouts.map(lines => ({
+                lines, size,
+                w: Math.max(...lines.map(line => ctx.measureText(line).width)),
+                h: lines.length * size * lineHeight
+            }));
+        };
+
+        const boxAt = (spot, text) => ({ x: spot.x - text.w / 2, y: spot.y - text.h / 2, w: text.w, h: text.h });
+        const padded = box => ({ x: box.x - padding, y: box.y - padding, w: box.w + 2 * padding, h: box.h + 2 * padding });
+        const markersUnder = box => obstacles.filter(other => boxesOverlap(box, other)).length;
 
         let choice = null;
 
-        for (let size = preferred; size >= 7 * unit && !choice; size -= unit) {
-            setFont(ctx, size);
-            for (const lines of labelLayouts(name)) {
-                const width = Math.max(...lines.map(line => ctx.measureText(line).width));
-                const height = lines.length * size * 1.05;
-                if (width <= span.w * 0.92 && height <= span.h * 0.9) {
-                    choice = { size, lines, width, height };
-                    break;
+        // 1. Inside the neighborhood, covering nothing, as large as possible
+        for (let size = preferred; size >= smallest && !choice; size -= Math.max(unit, size * 0.08)) {
+            const texts = measure(size);
+            for (const spot of spots) {
+                for (const text of texts) {
+                    const box = boxAt(spot, text);
+                    if (inFrame(box) && !blocked(padded(box)) && !markersUnder(padded(box)) && boxInside(box, rings)) {
+                        choice = { text, box };
+                        break;
+                    }
+                }
+                if (choice) break;
+            }
+        }
+
+        // 2. Still inside, small, covering as few markers as possible
+        if (!choice) {
+            let fewest = Infinity;
+            for (const text of measure(smallest)) {
+                for (const spot of spots) {
+                    const box = boxAt(spot, text);
+                    if (!inFrame(box) || blocked(padded(box)) || !boxInside(box, rings)) continue;
+                    const count = markersUnder(box);
+                    if (count < fewest) { fewest = count; choice = { text, box }; }
+                    if (count === 0) break;
                 }
             }
         }
 
-        // Nothing fits: still name it, small and one word per line
+        // 3. Too small to hold its name: center it, if it is clear of others
         if (!choice) {
-            const size = 7 * unit;
-            setFont(ctx, size);
-            const lines = labelLayouts(name).pop();
-            choice = {
-                size, lines,
-                width: Math.max(...lines.map(line => ctx.measureText(line).width)),
-                height: lines.length * size * 1.05
-            };
+            const text = measure(smallest).pop();
+            const box = boxAt(spots[0], text);
+            if (inFrame(box) && !blocked(padded(box))) choice = { text, box };
         }
 
-        const box = {
-            x: point.x - choice.width / 2, y: point.y - choice.height / 2,
-            w: choice.width, h: choice.height
-        };
+        if (!choice) return;
+        placed.push(choice.box);
 
-        if (placed.some(other => boxesOverlap(box, other))) return;
-        placed.push(box);
-
-        setFont(ctx, choice.size);
+        const { text, box } = choice;
+        setFont(ctx, text.size);
         ctx.fillStyle = "#000000";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        choice.lines.forEach((line, index) => {
-            ctx.fillText(line, point.x, box.y + choice.size * 1.05 * (index + 0.5));
+        text.lines.forEach((line, index) => {
+            ctx.fillText(line, box.x + box.w / 2, box.y + text.size * lineHeight * (index + 0.5));
         });
         ctx.textAlign = "left";
         ctx.textBaseline = "alphabetic";
@@ -467,7 +581,7 @@ function drawNeighborhoodLabels(ctx, layer, field, view) {
 // 5. LEGEND
 //
 // The legend is a list of blocks (a heading and its lines), poured into one
-// to three columns, and placed in the corner of the map with the least data.
+// to three columns, and placed where it covers the least data.
 // ============================================================================
 
 function legendBlocks(map, layers) {
@@ -678,74 +792,78 @@ function drawLegend(ctx, legend, box, unit) {
     ctx.textBaseline = "alphabetic";
 }
 
-// How much of the map's data a box would cover (lower is better).
-function coverage(box, map, layers, view) {
-
-    let score = 0;
-    const samples = 14;
-
-    // Polygon layers: share of sample points that land on a shape
-    const polygons = [];
-    LAYERS.filter(c => map.hasLayer(layers[c.id]) && (c.type === "riskPolygons" || c.type === "polygons"))
-        .forEach(config => layers[config.id].eachLayer(shape => {
-            const bounds = shape.getBounds();
-            const a = view.toPixel(bounds.getNorthWest()), b = view.toPixel(bounds.getSouthEast());
-            if (boxesOverlap(box, { x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y })) {
-                polygons.push(largestPart(shape, view).rings);
-            }
-        }));
-
-    for (let i = 0; i < samples; i++) {
-        for (let j = 0; j < samples; j++) {
-            const point = { x: box.x + box.w * (i + 0.5) / samples, y: box.y + box.h * (j + 0.5) / samples };
-            if (polygons.some(rings => inside(point, rings))) score += 100 / (samples * samples);
-        }
-    }
-
-    // Point layers: each point hidden counts
-    LAYERS.filter(c => map.hasLayer(layers[c.id]) && /Points$/.test(c.type))
-        .forEach(config => layers[config.id].eachLayer(shape => {
-            const p = view.toPixel(shape.getLatLng());
-            if (p.x > box.x && p.x < box.x + box.w && p.y > box.y && p.y < box.y + box.h) score += 2;
-        }));
-
-    return score;
-}
-
-
 // ============================================================================
 // 6. SCALE BAR, NORTH ARROW, CREDIT BOX
 // ============================================================================
 
 const METERS_PER_MILE = 1609.344;
 
-function scaleBarBox(ctx, view) {
+// The scale bar's length, in miles and image pixels, and its box size.
+function scaleBarSize(view) {
 
     const unit = view.unit;
     const latitude = view.center.lat * Math.PI / 180;
     const metersPerPixel = 40075016.686 * Math.cos(latitude) / (256 * Math.pow(2, view.zoom));
 
-    // A round number of miles about a third of the map wide, chosen so the
+    // A round number of miles about a quarter of the map wide, chosen so the
     // quarter and half marks are round too (0, 2.5, 5, 10 Miles)
-    const target = view.frame.w * 0.3 * metersPerPixel / METERS_PER_MILE;
+    const target = view.frame.w * 0.25 * metersPerPixel / METERS_PER_MILE;
     const step = Math.pow(10, Math.floor(Math.log10(target)));
     const miles = [1, 2, 4, 10].map(n => n * step).filter(n => n <= target).pop() || step;
     const length = miles * METERS_PER_MILE / metersPerPixel;
 
-    const box = { w: length + 80 * unit, h: 60 * unit };
-    box.x = view.frame.x + view.frame.w * 0.16;
-    box.y = view.frame.y + view.frame.h - box.h - 18 * unit;
+    return { miles, length, w: length + 80 * unit, h: 56 * unit };
+}
 
-    return { box, miles, length };
+// The north arrow sits just left of the scale bar, and the two move together.
+// They go where they cover the least data (ideally only basemap), preferring
+// spots centered under the map and near the bottom.
+function placeScaleAndArrow(view, index, reserved) {
+
+    const unit = view.unit;
+    const frame = view.frame;
+    const bar = scaleBarSize(view);
+    const arrow = { w: 44 * unit, h: 104 * unit };
+    const gap = 20 * unit;
+    const margin = 20 * unit;
+
+    const group = { w: arrow.w + gap + bar.w, h: Math.max(arrow.h, bar.h) };
+
+    let best = null;
+
+    for (let y = frame.y + frame.h - margin - group.h; y >= frame.y + margin; y -= group.h / 2) {
+        for (let x = frame.x + margin; x <= frame.x + frame.w - margin - group.w; x += 30 * unit) {
+
+            const box = { x, y, w: group.w, h: group.h };
+            if (reserved.some(other => boxesOverlap(box, other))) continue;
+
+            const offCenter = Math.abs(x + group.w / 2 - (frame.x + frame.w / 2)) / (frame.w / 2);
+            const fromBottom = (frame.y + frame.h - y - group.h) / frame.h;
+            const score = coverage(box, index, 8) * 3 + offCenter * 40 + fromBottom * 25;
+
+            if (!best || score < best.score) best = { box, score };
+        }
+    }
+
+    const box = best ? best.box : {
+        x: frame.x + (frame.w - group.w) / 2, y: frame.y + frame.h - margin - group.h, w: group.w, h: group.h
+    };
+
+    return {
+        box,
+        // Both sit on the same bottom line
+        bar: { ...bar, x: box.x + arrow.w + gap, y: box.y + group.h - bar.h },
+        arrow: { x: box.x + arrow.w / 2, y: box.y + group.h - arrow.h, w: arrow.w, h: arrow.h }
+    };
 }
 
 function drawScaleBar(ctx, bar, unit) {
 
-    const { box, miles, length } = bar;
-    const left = box.x + 22 * unit, line = box.y + box.h * 0.62;
+    const { miles, length } = bar;
+    const left = bar.x + 22 * unit, line = bar.y + bar.h * 0.66;
 
     ctx.fillStyle = "#ffffff";
-    ctx.fillRect(box.x, box.y, box.w, box.h);
+    ctx.fillRect(bar.x, bar.y, bar.w, bar.h);
 
     ctx.strokeStyle = "#000000";
     ctx.lineWidth = 1.5 * unit;
@@ -771,26 +889,29 @@ function drawScaleBar(ctx, bar, unit) {
     ctx.textAlign = "left";
 }
 
-function drawNorthArrow(ctx, x, y, unit) {
+// "N" over a black arrowhead. x is its middle, y its top.
+function drawNorthArrow(ctx, arrow, unit) {
 
-    const height = 100 * unit, width = 46 * unit;
+    const { x, y, w, h } = arrow;
+    const letter = 32 * unit;
 
-    setFont(ctx, 34 * unit);
+    setFont(ctx, letter);
     ctx.fillStyle = "#000000";
     ctx.textAlign = "center";
-    ctx.fillText("N", x, y + 30 * unit);
+    ctx.textBaseline = "top";
+    ctx.fillText("N", x, y);
     ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
 
-    const top = y + 44 * unit;
+    const top = y + letter + 6 * unit;
+    const bottom = y + h;
     ctx.beginPath();
     ctx.moveTo(x, top);
-    ctx.lineTo(x + width / 2, top + height);
-    ctx.lineTo(x, top + height * 0.82);
-    ctx.lineTo(x - width / 2, top + height);
+    ctx.lineTo(x + w / 2, bottom);
+    ctx.lineTo(x, bottom - (bottom - top) * 0.2);
+    ctx.lineTo(x - w / 2, bottom);
     ctx.closePath();
     ctx.fill();
-
-    return { x: x - width / 2, y, w: width, h: height + 44 * unit };
 }
 
 function creditBox(view, logo) {
@@ -896,50 +1017,38 @@ export async function exportMap(map, layers, title) {
     ctx.fillStyle = "#eeeeee";
     ctx.fillRect(frame.x, frame.y, frame.w, frame.h);
 
-    // ---- Everything on the map, in its drawing order -------------------------
+    // ---- Where the legend, scale bar and credit go ----------------------------
+    // Decided before drawing, so the neighborhood names can stay clear of them.
 
-    const paneOf = layer => {
-        let pane = layer.options.pane;
-        if (layer.eachLayer) layer.eachLayer(shape => { pane = shape.options.pane || pane; });
-        return PANE_Z[pane] ?? 400;
-    };
+    const index = buildDataIndex(map, layers, view);
 
-    const steps = [];
     const attributions = [];
-
     map.eachLayer(layer => {
-        if (layer instanceof L.TileLayer) {
-            steps.push({ z: paneOf(layer), draw: () => drawTiles(ctx, layer, view) });
-            if (layer.options.attribution) attributions.push(layer.options.attribution);
+        if (layer instanceof L.TileLayer && layer.options.attribution) {
+            attributions.push(layer.options.attribution);
         }
     });
-
-    LAYERS.filter(config => map.hasLayer(layers[config.id])).forEach(config => {
-        steps.push({ z: paneOf(layers[config.id]), draw: () => drawLayer(ctx, config, layers[config.id], view) });
-        if (config.labelField) {
-            steps.push({ z: PANE_Z.labelPane, draw: () =>
-                drawNeighborhoodLabels(ctx, layers[config.id], config.labelField, view) });
-        }
-    });
-
-    for (const step of steps.sort((a, b) => a.z - b.z)) {
-        await step.draw();
-    }
-
-    // ---- Legend, scale bar, north arrow, credit ------------------------------
+    const attribution = attributions.join(" | ").replace(/<[^>]+>/g, "")
+        .replace(/&copy;/g, "©").replace(/&mdash;/g, "—").replace(/&amp;/g, "&");
 
     const logo = EXPORT.logo ? await loadImage(EXPORT.logo) : null;
     const credit = creditBox(view, logo);
-    const bar = scaleBarBox(ctx, view);
-    const arrowX = bar.box.x + bar.box.w / 2;
-    const arrowBox = { x: arrowX - 30 * unit, y: bar.box.y - 160 * unit, w: 60 * unit, h: 150 * unit };
-    const reserved = [credit, bar.box, arrowBox];
 
+    setFont(ctx, 10 * unit);
+    const attributionWidth = ctx.measureText(attribution).width;
+    const attributionBox = {
+        x: credit.x - 10 * unit - attributionWidth, y: frame.y + frame.h - 22 * unit,
+        w: attributionWidth, h: 22 * unit
+    };
+
+    const reserved = [credit, attributionBox];
+
+    let legend = null, legendBox = null;
     const blocks = legendBlocks(map, layers);
 
     if (blocks.length) {
 
-        const legend = layoutLegend(ctx, blocks, view);
+        legend = layoutLegend(ctx, blocks, view);
         const margin = 18 * unit;
         const right = frame.x + frame.w - legend.w - margin;
         const middle = frame.y + (frame.h - legend.h) / 2;
@@ -954,25 +1063,56 @@ export async function exportMap(map, layers, title) {
             .map(spot => ({ ...spot, w: legend.w, h: legend.h }))
             .filter(box => box.y >= frame.y && !reserved.some(other => boxesOverlap(box, other)));
 
-        const best = (options.length ? options : [{ x: right, y: frame.y + margin, w: legend.w, h: legend.h }])
-            .map(box => ({ box, score: coverage(box, map, layers, view) }))
+        legendBox = (options.length ? options : [{ x: right, y: frame.y + margin, w: legend.w, h: legend.h }])
+            .map(box => ({ box, score: coverage(box, index, 14) }))
             .sort((a, b) => a.score - b.score)[0].box;
 
-        drawLegend(ctx, legend, best, unit);
+        reserved.push(legendBox);
     }
 
-    drawScaleBar(ctx, bar, unit);
-    drawNorthArrow(ctx, arrowX, arrowBox.y, unit);
+    const scaleAndArrow = placeScaleAndArrow(view, index, reserved);
+    reserved.push(scaleAndArrow.box);
+
+    // ---- Everything on the map, in its drawing order -------------------------
+
+    const paneOf = layer => {
+        let pane = layer.options.pane;
+        if (layer.eachLayer) layer.eachLayer(shape => { pane = shape.options.pane || pane; });
+        return PANE_Z[pane] ?? 400;
+    };
+
+    const steps = [];
+
+    map.eachLayer(layer => {
+        if (layer instanceof L.TileLayer) {
+            steps.push({ z: paneOf(layer), draw: () => drawTiles(ctx, layer, view) });
+        }
+    });
+
+    LAYERS.filter(config => map.hasLayer(layers[config.id])).forEach(config => {
+        steps.push({ z: paneOf(layers[config.id]), draw: () => drawLayer(ctx, config, layers[config.id], view) });
+        if (config.labelField) {
+            steps.push({ z: PANE_Z.labelPane, draw: () =>
+                drawNeighborhoodLabels(ctx, layers[config.id], config.labelField, view,
+                    [...index.points, ...reserved]) });
+        }
+    });
+
+    for (const step of steps.sort((a, b) => a.z - b.z)) {
+        await step.draw();
+    }
+
+    // ---- Legend, scale bar, north arrow, credit ------------------------------
+
+    if (legend) drawLegend(ctx, legend, legendBox, unit);
+    drawScaleBar(ctx, scaleAndArrow.bar, unit);
+    drawNorthArrow(ctx, scaleAndArrow.arrow, unit);
     drawCredit(ctx, credit, logo, unit);
 
     // Basemap credit, required by the tile providers
-    const attribution = attributions.join(" | ").replace(/<[^>]+>/g, "")
-        .replace(/&copy;/g, "©").replace(/&mdash;/g, "—").replace(/&amp;/g, "&");
     setFont(ctx, 10 * unit);
     ctx.fillStyle = "rgba(0, 0, 0, 0.7)";
-    ctx.textAlign = "right";
-    ctx.fillText(attribution, credit.x - 10 * unit, frame.y + frame.h - 8 * unit);
-    ctx.textAlign = "left";
+    ctx.fillText(attribution, attributionBox.x, frame.y + frame.h - 8 * unit);
 
     ctx.restore();
 
