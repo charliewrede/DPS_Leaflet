@@ -11,6 +11,7 @@
 //   labels.js ........ places the neighborhood name labels
 //   sidebar.js ....... fills in the sidebar
 //   search.js ........ the address search box
+//   export.js ........ the "Download map (JPG)" button
 //
 // STEPS
 //   1. Create the map
@@ -33,6 +34,7 @@ import {
     addPanelButton
 } from "./sidebar.js";
 import { addAddressSearch } from "./search.js";
+import { addExportButton } from "./export.js";
 
 
 // ============================================================================
@@ -157,6 +159,7 @@ loadLayerData()
         addStats(layers);
         addLayerList(map, layers);
         addLegend(map, layers);
+        addExportButton(map, layers);
     })
     .catch(function (error) {
 

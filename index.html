@@ -15,6 +15,7 @@
         js/labels.js ....... places the neighborhood name labels
         js/sidebar.js ...... fills in the sidebar (layer list, figures, sources)
         js/search.js ....... the address search box
+        js/export.js ....... the "Download map (JPG)" button
         Data/ .............. the GeoJSON files
 
     To change WHAT the map shows, edit js/config.js.
@@ -37,7 +38,7 @@
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 
     <!-- This map's own styles -->
-    <link rel="stylesheet" href="css/styles.css?v=5" />
+    <link rel="stylesheet" href="css/styles.css?v=6" />
 
     <!-- Version numbers: browsers keep old copies of these files for a while.
          After changing a css or js file, raise every "v=" number on this page
@@ -45,13 +46,14 @@
     <script type="importmap">
     {
         "imports": {
-            "./js/config.js": "./js/config.js?v=5",
-            "./js/descriptions.js": "./js/descriptions.js?v=5",
-            "./js/labels.js": "./js/labels.js?v=5",
-            "./js/layers.js": "./js/layers.js?v=5",
-            "./js/popups.js": "./js/popups.js?v=5",
-            "./js/search.js": "./js/search.js?v=5",
-            "./js/sidebar.js": "./js/sidebar.js?v=5"
+            "./js/config.js": "./js/config.js?v=6",
+            "./js/descriptions.js": "./js/descriptions.js?v=6",
+            "./js/labels.js": "./js/labels.js?v=6",
+            "./js/layers.js": "./js/layers.js?v=6",
+            "./js/popups.js": "./js/popups.js?v=6",
+            "./js/search.js": "./js/search.js?v=6",
+            "./js/sidebar.js": "./js/sidebar.js?v=6",
+            "./js/export.js": "./js/export.js?v=6"
         }
     }
     </script>
@@ -90,6 +92,14 @@
             </section>
 
             <section>
+                <h2>Download the map</h2>
+                <label class="field-label" for="exportTitle">Title</label>
+                <input id="exportTitle" class="text-input" type="text">
+                <button id="exportButton" class="primary-button" type="button" disabled>Download map (JPG)</button>
+                <div id="exportStatus" class="hint" role="status">A print-ready image of the current view, with the layers that are on, a legend and a title.</div>
+            </section>
+
+            <section>
                 <h2>About the data</h2>
                 <details>
                     <summary>Sources</summary>
@@ -112,7 +122,7 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
     <!-- This map's own code. main.js loads the other js files itself. -->
-    <script type="module" src="js/main.js?v=5"></script>
+    <script type="module" src="js/main.js?v=6"></script>
 
 </body>
 

@@ -178,6 +178,53 @@ section h2 {
     color: var(--muted);
 }
 
+/* Map download */
+
+.field-label {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink2);
+}
+
+.text-input {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 13px;
+    color: var(--ink);
+}
+
+.text-input:focus {
+    border-color: var(--indigo);
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(55, 48, 163, 0.12);
+}
+
+.primary-button {
+    width: 100%;
+    margin-top: 8px;
+    padding: 9px 12px;
+    border: 0;
+    border-radius: 8px;
+    background: var(--indigo);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.primary-button:hover {
+    background: #312e81;
+}
+
+.primary-button:disabled {
+    background: #a5b4fc;
+    cursor: wait;
+}
+
 /* Sources */
 
 details {

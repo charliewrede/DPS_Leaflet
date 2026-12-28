@@ -16,6 +16,7 @@
 //   5. Layers .............. one entry per layer on the map
 //   6. Layer groups ........ the collapsible groups ("Food Access", ...)
 //   7. Layer list .......... arrangement of the layers in the sidebar
+//   8. Map download ........ the JPG made by the "Download map" button
 //
 // TO ADD A NEW POINT LAYER
 //   1. Put its .geojson file in the Data folder.
@@ -1001,3 +1002,31 @@ export const LAYER_LIST = [
         items: ["countyBoundary", "neighborhoods"]
     }
 ];
+
+
+// ============================================================================
+// 8. MAP DOWNLOAD
+//
+// The "Download map (JPG)" button in the sidebar (js/export.js). The image
+// shows the current view and the layers that are switched on.
+// ============================================================================
+
+export const EXPORT = {
+
+    // Shown in the sidebar's title box, which can be edited before downloading
+    defaultTitle: "Social Vulnerability Index Denver County 2024 (DPS and Census Tracts)",
+
+    // Bottom right, under the logo
+    credit: "Created by Charlie Wrede",
+    logo: "assets/tsrg_logo.png",
+
+    // Pixels: 11 x 8.5 inches (landscape letter) at 300 dpi
+    width: 3300,
+    height: 2550,
+
+    // JPG quality, 0 to 1
+    quality: 0.92,
+
+    // Start of the file name; the date is added after it
+    fileName: "Denver_SVI_Map"
+};
