@@ -38,7 +38,7 @@
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 
     <!-- This map's own styles -->
-    <link rel="stylesheet" href="css/styles.css?v=7" />
+    <link rel="stylesheet" href="css/styles.css?v=8" />
 
     <!-- Version numbers: browsers keep old copies of these files for a while.
          After changing a css or js file, raise every "v=" number on this page
@@ -46,14 +46,14 @@
     <script type="importmap">
     {
         "imports": {
-            "./js/config.js": "./js/config.js?v=7",
-            "./js/descriptions.js": "./js/descriptions.js?v=7",
-            "./js/labels.js": "./js/labels.js?v=7",
-            "./js/layers.js": "./js/layers.js?v=7",
-            "./js/popups.js": "./js/popups.js?v=7",
-            "./js/search.js": "./js/search.js?v=7",
-            "./js/sidebar.js": "./js/sidebar.js?v=7",
-            "./js/export.js": "./js/export.js?v=7"
+            "./js/config.js": "./js/config.js?v=8",
+            "./js/descriptions.js": "./js/descriptions.js?v=8",
+            "./js/labels.js": "./js/labels.js?v=8",
+            "./js/layers.js": "./js/layers.js?v=8",
+            "./js/popups.js": "./js/popups.js?v=8",
+            "./js/search.js": "./js/search.js?v=8",
+            "./js/sidebar.js": "./js/sidebar.js?v=8",
+            "./js/export.js": "./js/export.js?v=8"
         }
     }
     </script>
@@ -93,10 +93,8 @@
 
             <section>
                 <h2>Download the map</h2>
-                <label class="field-label" for="exportTitle">Title</label>
-                <input id="exportTitle" class="text-input" type="text">
-                <button id="exportButton" class="primary-button" type="button" disabled>Download map (JPG)</button>
-                <div id="exportStatus" class="hint" role="status">A print-ready image of the current view, with the layers that are on, a legend and a title.</div>
+                <button id="exportButton" class="primary-button" type="button" disabled>Download map…</button>
+                <div id="exportStatus" class="hint" role="status">A print-ready map of the current view, with the layers that are on, a legend and a title.</div>
             </section>
 
             <section>
@@ -113,6 +111,55 @@
         <!-- Leaflet draws the map inside this element -->
         <div id="map"></div>
 
+        <!-- Download options (js/export.js) -->
+        <dialog id="exportDialog" aria-labelledby="exportDialogTitle">
+            <form id="exportForm" method="dialog">
+
+                <h2 id="exportDialogTitle">Download the map</h2>
+                <p class="hint">The map shows the current view and the layers that are switched on.</p>
+
+                <label class="field-label" for="exportTitle">Title</label>
+                <input id="exportTitle" name="title" class="text-input" type="text">
+
+                <label class="field-label" for="exportSubtitle">Subtitle <span>(optional)</span></label>
+                <input id="exportSubtitle" name="subtitle" class="text-input" type="text"
+                    placeholder="e.g. Prepared for the DPS board, January 2027">
+
+                <div class="field-row">
+                    <div>
+                        <label class="field-label" for="exportFormat">File type</label>
+                        <select id="exportFormat" name="format" class="text-input">
+                            <option value="jpg">JPG image</option>
+                            <option value="png">PNG image (larger file, sharper)</option>
+                            <option value="pdf">PDF document</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="field-label" for="exportQuality">Quality</label>
+                        <select id="exportQuality" name="quality" class="text-input">
+                            <option value="high">High (300 dpi, for print)</option>
+                            <option value="standard">Standard (150 dpi, for screens)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <label class="field-label" for="exportPage">Page size</label>
+                <select id="exportPage" name="page" class="text-input"></select>
+
+                <fieldset>
+                    <legend class="field-label">Include</legend>
+                    <label class="check"><input type="checkbox" name="legend"> Legend</label>
+                    <label class="check"><input type="checkbox" name="labels"> Neighborhood names</label>
+                    <label class="check"><input type="checkbox" name="logo"> TSRG logo</label>
+                </fieldset>
+
+                <div class="dialog-buttons">
+                    <button class="secondary-button" type="submit" value="cancel" formnovalidate>Cancel</button>
+                    <button class="primary-button" type="submit" value="download">Download</button>
+                </div>
+            </form>
+        </dialog>
+
         <!-- Small screens only: opens and closes the sidebar -->
         <button id="toggleSide" type="button" aria-controls="side" aria-expanded="false">☰ Layers</button>
 
@@ -122,7 +169,7 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
     <!-- This map's own code. main.js loads the other js files itself. -->
-    <script type="module" src="js/main.js?v=7"></script>
+    <script type="module" src="js/main.js?v=8"></script>
 
 </body>
 

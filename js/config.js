@@ -1007,26 +1007,47 @@ export const LAYER_LIST = [
 // ============================================================================
 // 8. MAP DOWNLOAD
 //
-// The "Download map (JPG)" button in the sidebar (js/export.js). The image
-// shows the current view and the layers that are switched on.
+// The "Download map" button in the sidebar and its options window
+// (js/export.js). The map shows the current view and the layers that are on.
 // ============================================================================
 
 export const EXPORT = {
 
-    // Shown in the sidebar's title box, which can be edited before downloading
+    // The title box in the download window starts with this
     defaultTitle: "Social Vulnerability Index Denver County 2024 (DPS and Census Tracts)",
 
-    // Bottom right, under the logo
-    credit: "Created by Charlie Wrede",
+    // Logo in the bottom right. "credit" is an optional line of text under
+    // it, e.g. "Created by ..."; leave it "" for none.
     logo: "assets/tsrg_logo.png",
+    credit: "",
 
-    // Pixels: 11 x 8.5 inches (landscape letter) at 300 dpi
-    width: 3300,
-    height: 2550,
+    // Paper sizes offered in the download window: [width, height] in inches
+    pages: {
+        "letter-landscape":  { label: "Letter, landscape (11 × 8.5 in)", inches: [11, 8.5] },
+        "letter-portrait":   { label: "Letter, portrait (8.5 × 11 in)",  inches: [8.5, 11] },
+        "tabloid-landscape": { label: "Tabloid, landscape (17 × 11 in)", inches: [17, 11] },
+        "tabloid-portrait":  { label: "Tabloid, portrait (11 × 17 in)",  inches: [11, 17] }
+    },
 
-    // JPG quality, 0 to 1
+    // Dots per inch for each quality choice
+    quality_dpi: {
+        standard: 150,
+        high: 300
+    },
+
+    // What the download window starts with the first time
+    defaultChoices: {
+        format: "jpg",
+        page: "letter-landscape",
+        quality: "high",
+        legend: true,
+        labels: true,
+        logo: true
+    },
+
+    // JPG (and PDF picture) quality, 0 to 1
     quality: 0.92,
 
-    // Start of the file name; the date is added after it
+    // Used for the file name when the title has no letters in it
     fileName: "Denver_SVI_Map"
 };

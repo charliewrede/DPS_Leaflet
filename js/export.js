@@ -2,9 +2,9 @@
 // EXPORT
 //
 // Draws a static, print-ready copy of the map as it is right now (same view,
-// same layers switched on, same basemap) and downloads it as a JPG. The
-// layout copies the ArcGIS layouts: title across the top, legend inside the
-// map, north arrow, scale bar, and a logo / credit box.
+// same layers switched on, same basemap) and downloads it as a JPG, PNG or
+// PDF. The layout copies the ArcGIS layouts: title across the top, legend
+// inside the map, north arrow over the scale bar, and the logo.
 //
 // The image is drawn from the map's own data onto a large canvas, rather
 // than taking a screenshot, so it stays sharp at print size. Settings are in
@@ -17,8 +17,8 @@
 //   4. Placement .............. where things are; neighborhood labels
 //   5. Legend
 //   6. Scale bar, north arrow, credit box
-//   7. Building the image ....... exportMap()
-//   8. The sidebar button ....... addExportButton()
+//   7. Building the image ....... exportMap(), and JPG / PNG / PDF files
+//   8. Download options ......... addExportButton()
 // ============================================================================
 
 import { MAP, LAYERS, LAYER_LIST, PANES, RISK_SCALE, TOP_TRACTS, EXPORT } from "./config.js";
@@ -815,23 +815,23 @@ function scaleBarSize(view) {
     return { miles, length, w: length + 80 * unit, h: 56 * unit };
 }
 
-// The north arrow sits just left of the scale bar, and the two move together.
-// They go where they cover the least data (ideally only basemap), preferring
-// spots centered under the map and near the bottom.
+// The north arrow sits above the middle of the scale bar, and the two move
+// together. They go where they cover the least data (ideally only
+// basemap), preferring spots centered under the map and near the bottom.
 function placeScaleAndArrow(view, index, reserved) {
 
     const unit = view.unit;
     const frame = view.frame;
     const bar = scaleBarSize(view);
     const arrow = { w: 44 * unit, h: 104 * unit };
-    const gap = 20 * unit;
+    const gap = 10 * unit;
     const margin = 20 * unit;
 
-    const group = { w: arrow.w + gap + bar.w, h: Math.max(arrow.h, bar.h) };
+    const group = { w: bar.w, h: arrow.h + gap + bar.h };
 
     let best = null;
 
-    for (let y = frame.y + frame.h - margin - group.h; y >= frame.y + margin; y -= group.h / 2) {
+    for (let y = frame.y + frame.h - margin - group.h; y >= frame.y + margin; y -= group.h / 3) {
         for (let x = frame.x + margin; x <= frame.x + frame.w - margin - group.w; x += 30 * unit) {
 
             const box = { x, y, w: group.w, h: group.h };
@@ -849,11 +849,13 @@ function placeScaleAndArrow(view, index, reserved) {
         x: frame.x + (frame.w - group.w) / 2, y: frame.y + frame.h - margin - group.h, w: group.w, h: group.h
     };
 
+    const barBox = { ...bar, x: box.x, y: box.y + arrow.h + gap };
+
     return {
         box,
-        // Both sit on the same bottom line
-        bar: { ...bar, x: box.x + arrow.w + gap, y: box.y + group.h - bar.h },
-        arrow: { x: box.x + arrow.w / 2, y: box.y + group.h - arrow.h, w: arrow.w, h: arrow.h }
+        bar: barBox,
+        // Centered on the middle of the bar's line (see drawScaleBar)
+        arrow: { x: barBox.x + 22 * unit + bar.length / 2, y: box.y, w: arrow.w, h: arrow.h }
     };
 }
 
@@ -914,11 +916,17 @@ function drawNorthArrow(ctx, arrow, unit) {
     ctx.fill();
 }
 
-function creditBox(view, logo) {
+// The logo box in the bottom right. Returns null when there is no logo and
+// no credit line.
+function creditBox(view, logo, credit) {
+
+    if (!logo && !credit) return null;
+
     const unit = view.unit;
     const w = 380 * unit;
     const logoHeight = logo ? w * 0.86 * logo.height / logo.width : 0;
-    const h = logoHeight + 60 * unit;
+    const h = 24 * unit + logoHeight + (credit ? 40 * unit : 0);
+
     return {
         x: view.frame.x + view.frame.w - w - 14 * unit,
         y: view.frame.y + view.frame.h - h - 14 * unit,
@@ -926,7 +934,7 @@ function creditBox(view, logo) {
     };
 }
 
-function drawCredit(ctx, box, logo, unit) {
+function drawCredit(ctx, box, logo, credit, unit) {
 
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(box.x, box.y, box.w, box.h);
@@ -936,11 +944,13 @@ function drawCredit(ctx, box, logo, unit) {
         ctx.drawImage(logo, box.x + (box.w - logoWidth) / 2, box.y + 12 * unit, logoWidth, box.logoHeight);
     }
 
-    setFont(ctx, 22 * unit);
-    ctx.fillStyle = "#000000";
-    ctx.textAlign = "center";
-    ctx.fillText(EXPORT.credit, box.x + box.w / 2, box.y + box.h - 18 * unit);
-    ctx.textAlign = "left";
+    if (credit) {
+        setFont(ctx, 22 * unit);
+        ctx.fillStyle = "#000000";
+        ctx.textAlign = "center";
+        ctx.fillText(credit, box.x + box.w / 2, box.y + box.h - 18 * unit);
+        ctx.textAlign = "left";
+    }
 }
 
 
@@ -948,11 +958,18 @@ function drawCredit(ctx, box, logo, unit) {
 // 7. BUILDING THE IMAGE
 // ============================================================================
 
-// Returns a JPG of the map as it is now, as a Blob.
-export async function exportMap(map, layers, title) {
+// Draws the map as it is now and returns the canvas.
+//
+//   settings  title, subtitle    text across the top (subtitle may be "")
+//             width, height      image size in pixels
+//             legend, labels,    true to include the legend, neighborhood
+//             logo               names and logo box
+export async function exportMap(map, layers, settings) {
 
-    const width = EXPORT.width, height = EXPORT.height;
-    const unit = width / 2200;            // sizes below are for a 2200 px page
+    const { width, height, title, subtitle } = settings;
+
+    // Sizes below are for a 2200 x 1700 px page and scale with the page
+    const unit = Math.min(width, height) / 1700;
 
     const canvas = document.createElement("canvas");
     canvas.width = width;
@@ -964,16 +981,26 @@ export async function exportMap(map, layers, title) {
 
     // ---- Title ---------------------------------------------------------------
 
-    const titleHeight = 100 * unit;
-    let titleSize = 50 * unit;
-    setFont(ctx, titleSize);
-    while (ctx.measureText(title).width > width - 60 * unit && titleSize > 20 * unit) {
-        setFont(ctx, --titleSize);
-    }
+    const titleHeight = (subtitle ? 140 : 100) * unit;
+
+    // Shrinks the text until it fits across the page
+    const fitText = (text, size, minimum) => {
+        setFont(ctx, size);
+        while (ctx.measureText(text).width > width - 60 * unit && size > minimum) {
+            setFont(ctx, --size);
+        }
+    };
+
     ctx.fillStyle = "#000000";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(title, width / 2, titleHeight / 2 + 4 * unit);
+    fitText(title, 50 * unit, 20 * unit);
+    ctx.fillText(title, width / 2, 54 * unit);
+    if (subtitle) {
+        ctx.fillStyle = "#333333";
+        fitText(subtitle, 28 * unit, 14 * unit);
+        ctx.fillText(subtitle, width / 2, 104 * unit);
+    }
     ctx.textAlign = "left";
     ctx.textBaseline = "alphabetic";
 
@@ -1031,20 +1058,23 @@ export async function exportMap(map, layers, title) {
     const attribution = attributions.join(" | ").replace(/<[^>]+>/g, "")
         .replace(/&copy;/g, "©").replace(/&mdash;/g, "—").replace(/&amp;/g, "&");
 
-    const logo = EXPORT.logo ? await loadImage(EXPORT.logo) : null;
-    const credit = creditBox(view, logo);
+    const logo = settings.logo && EXPORT.logo ? await loadImage(EXPORT.logo) : null;
+    const creditText = settings.logo ? EXPORT.credit : "";
+    const credit = creditBox(view, logo, creditText);
 
     setFont(ctx, 10 * unit);
     const attributionWidth = ctx.measureText(attribution).width;
+    const attributionRight = credit ? credit.x - 10 * unit : frame.x + frame.w - 10 * unit;
     const attributionBox = {
-        x: credit.x - 10 * unit - attributionWidth, y: frame.y + frame.h - 22 * unit,
+        x: attributionRight - attributionWidth, y: frame.y + frame.h - 22 * unit,
         w: attributionWidth, h: 22 * unit
     };
 
-    const reserved = [credit, attributionBox];
+    const reserved = credit ? [credit, attributionBox] : [attributionBox];
+    const creditTop = credit ? credit.y : frame.y + frame.h;
 
     let legend = null, legendBox = null;
-    const blocks = legendBlocks(map, layers);
+    const blocks = settings.legend ? legendBlocks(map, layers) : [];
 
     if (blocks.length) {
 
@@ -1058,7 +1088,7 @@ export async function exportMap(map, layers, title) {
             { x: right, y: frame.y + margin },
             { x: frame.x + margin, y: frame.y + margin },
             { x: frame.x + margin, y: middle },
-            { x: right, y: credit.y - legend.h - margin }
+            { x: right, y: creditTop - legend.h - margin }
         ]
             .map(spot => ({ ...spot, w: legend.w, h: legend.h }))
             .filter(box => box.y >= frame.y && !reserved.some(other => boxesOverlap(box, other)));
@@ -1091,7 +1121,7 @@ export async function exportMap(map, layers, title) {
 
     LAYERS.filter(config => map.hasLayer(layers[config.id])).forEach(config => {
         steps.push({ z: paneOf(layers[config.id]), draw: () => drawLayer(ctx, config, layers[config.id], view) });
-        if (config.labelField) {
+        if (config.labelField && settings.labels) {
             steps.push({ z: PANE_Z.labelPane, draw: () =>
                 drawNeighborhoodLabels(ctx, layers[config.id], config.labelField, view,
                     [...index.points, ...reserved]) });
@@ -1107,7 +1137,7 @@ export async function exportMap(map, layers, title) {
     if (legend) drawLegend(ctx, legend, legendBox, unit);
     drawScaleBar(ctx, scaleAndArrow.bar, unit);
     drawNorthArrow(ctx, scaleAndArrow.arrow, unit);
-    drawCredit(ctx, credit, logo, unit);
+    if (credit) drawCredit(ctx, credit, logo, creditText, unit);
 
     // Basemap credit, required by the tile providers
     setFont(ctx, 10 * unit);
@@ -1120,47 +1150,185 @@ export async function exportMap(map, layers, title) {
     ctx.strokeStyle = "#000000";
     ctx.strokeRect(frame.x, frame.y, frame.w, frame.h);
 
-    return new Promise((resolve, reject) =>
-        canvas.toBlob(blob => (blob ? resolve(blob) : reject(new Error("Could not create the image."))),
-            "image/jpeg", EXPORT.quality));
+    return canvas;
+}
+
+// ---- Files --------------------------------------------------------------------
+
+const toBlob = (canvas, type, quality) => new Promise((resolve, reject) =>
+    canvas.toBlob(blob => (blob ? resolve(blob) : reject(new Error("Could not create the image."))),
+        type, quality));
+
+// A one-page PDF holding the map as a JPG, at the page's real size.
+async function pdfFromCanvas(canvas, pageInches, title) {
+
+    const jpg = new Uint8Array(await (await toBlob(canvas, "image/jpeg", EXPORT.quality)).arrayBuffer());
+    const [pageWidth, pageHeight] = pageInches.map(inches => inches * 72);    // PDF points
+    const text = value => String(value).replace(/[\\()]/g, "\\$&").replace(/[^\x20-\x7e]/g, "-");
+
+    const draw = "q " + pageWidth + " 0 0 " + pageHeight + " 0 0 cm /Map Do Q";
+    const objects = [
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + pageWidth + " " + pageHeight + "] " +
+            "/Resources << /XObject << /Map 5 0 R >> >> /Contents 4 0 R >>",
+        "<< /Length " + draw.length + " >>\nstream\n" + draw + "\nendstream",
+        null,                                                       // the picture, below
+        "<< /Title (" + text(title) + ") /Creator (Denver Social Vulnerability Map) >>"
+    ];
+
+    const encoder = new TextEncoder();
+    const parts = [];
+    const offsets = [];
+    let length = 0;
+    const add = part => {
+        const bytes = typeof part === "string" ? encoder.encode(part) : part;
+        parts.push(bytes);
+        length += bytes.length;
+    };
+
+    add("%PDF-1.4\n");
+    objects.forEach((object, index) => {
+        offsets.push(length);
+        add((index + 1) + " 0 obj\n");
+        if (object) {
+            add(object);
+        } else {
+            add("<< /Type /XObject /Subtype /Image /Width " + canvas.width + " /Height " + canvas.height +
+                " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " + jpg.length +
+                " >>\nstream\n");
+            add(jpg);
+            add("\nendstream");
+        }
+        add("\nendobj\n");
+    });
+
+    const xref = length;
+    add("xref\n0 " + (objects.length + 1) + "\n0000000000 65535 f \n" +
+        offsets.map(offset => String(offset).padStart(10, "0") + " 00000 n \n").join(""));
+    add("trailer\n<< /Size " + (objects.length + 1) + " /Root 1 0 R /Info 6 0 R >>\nstartxref\n" +
+        xref + "\n%%EOF\n");
+
+    return new Blob(parts, { type: "application/pdf" });
 }
 
 
 // ============================================================================
-// 8. THE SIDEBAR BUTTON
+// 8. THE DOWNLOAD BUTTON AND ITS OPTIONS
+//
+// The button opens a window (the <dialog> in index.html) asking for the
+// title, file type, page size and what to include. The last choices are
+// remembered in the browser for next time.
 // ============================================================================
+
+const SAVED_CHOICES = "dpsMapDownload";
+
+function readChoices(form) {
+    const value = name => form.elements[name].value;
+    const checked = name => form.elements[name].checked;
+    return {
+        title: value("title").trim() || EXPORT.defaultTitle,
+        subtitle: value("subtitle").trim(),
+        format: value("format"),
+        page: value("page"),
+        quality: value("quality"),
+        legend: checked("legend"),
+        labels: checked("labels"),
+        logo: checked("logo")
+    };
+}
+
+function fillChoices(form, choices) {
+    Object.entries(choices).forEach(([name, value]) => {
+        const field = form.elements[name];
+        if (!field) return;
+        if (field.type === "checkbox") field.checked = value;
+        else if (field.querySelector && field.querySelector('option[value="' + value + '"]')) field.value = value;
+        else if (field.type === "text") field.value = value;
+    });
+}
+
+// Page size in pixels for the chosen paper and quality, kept small enough
+// for every browser to draw.
+function pixelSize(choices) {
+
+    const page = EXPORT.pages[choices.page] || Object.values(EXPORT.pages)[0];
+    const dpi = EXPORT.quality_dpi[choices.quality] || 300;
+
+    let scale = dpi;
+    const limit = 16000000;                                      // pixels (Safari's limit)
+    if (page.inches[0] * page.inches[1] * scale * scale > limit) {
+        scale = Math.floor(Math.sqrt(limit / (page.inches[0] * page.inches[1])));
+    }
+
+    return { width: Math.round(page.inches[0] * scale), height: Math.round(page.inches[1] * scale), inches: page.inches };
+}
 
 export function addExportButton(map, layers) {
 
-    const titleInput = document.getElementById("exportTitle");
     const button = document.getElementById("exportButton");
     const status = document.getElementById("exportStatus");
+    const dialog = document.getElementById("exportDialog");
+    const form = document.getElementById("exportForm");
 
-    titleInput.value = EXPORT.defaultTitle;
+    // Paper sizes come from EXPORT.pages in js/config.js
+    form.elements.page.innerHTML = Object.entries(EXPORT.pages)
+        .map(([id, page]) => '<option value="' + id + '">' + page.label + '</option>')
+        .join("");
+
+    // Starting choices: the defaults, then whatever was used last time
+    fillChoices(form, { title: EXPORT.defaultTitle, ...EXPORT.defaultChoices });
+    try {
+        fillChoices(form, JSON.parse(localStorage.getItem(SAVED_CHOICES)) || {});
+    } catch (error) { /* nothing saved yet */ }
+
     button.disabled = false;
 
-    button.addEventListener("click", async () => {
+    button.addEventListener("click", () => {
+        dialog.showModal();
+        form.elements.title.select();
+    });
+
+    form.addEventListener("submit", async event => {
+
+        // "Cancel" just closes the window
+        if (event.submitter && event.submitter.value === "cancel") return;
+
+        event.preventDefault();
+        dialog.close();
+
+        const choices = readChoices(form);
+        try { localStorage.setItem(SAVED_CHOICES, JSON.stringify(choices)); } catch (error) { /* private mode */ }
 
         button.disabled = true;
-        status.textContent = "Building the image… this can take a few seconds.";
+        status.textContent = "Building the " + choices.format.toUpperCase() + "… this can take a few seconds.";
 
         try {
-            const title = titleInput.value.trim() || EXPORT.defaultTitle;
-            const blob = await exportMap(map, layers, title);
+            const size = pixelSize(choices);
+            const canvas = await exportMap(map, layers, { ...choices, ...size });
+
+            const blob =
+                choices.format === "pdf" ? await pdfFromCanvas(canvas, size.inches, choices.title) :
+                choices.format === "png" ? await toBlob(canvas, "image/png") :
+                await toBlob(canvas, "image/jpeg", EXPORT.quality);
+
+            // File name from the title, e.g. "Social_Vulnerability_Index_Denver_2026-12-28.pdf"
+            const name = choices.title.replace(/[^\w\s-]/g, "").trim().replace(/\s+/g, "_").slice(0, 80) ||
+                EXPORT.fileName;
+            const date = new Date().toISOString().slice(0, 10);
 
             const link = document.createElement("a");
-            const date = new Date().toISOString().slice(0, 10);
             link.href = URL.createObjectURL(blob);
-            link.download = EXPORT.fileName + "_" + date + ".jpg";
+            link.download = name + "_" + date + "." + choices.format;
             document.body.appendChild(link);
             link.click();
             link.remove();
             setTimeout(() => URL.revokeObjectURL(link.href), 10000);
 
-            status.textContent = "Downloaded. It shows the current view and the layers that are on.";
+            status.textContent = "Downloaded " + link.download + ".";
         } catch (error) {
             console.error("Map export failed:", error);
-            status.textContent = "The image could not be made. Try again in a moment.";
+            status.textContent = "The map could not be made. Try again in a moment.";
         } finally {
             button.disabled = false;
         }

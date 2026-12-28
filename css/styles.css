@@ -225,6 +225,95 @@ section h2 {
     cursor: wait;
 }
 
+/* Download options window */
+
+#exportDialog {
+    width: min(460px, calc(100vw - 32px));
+    padding: 20px 22px;
+    border: 0;
+    border-radius: 14px;
+    box-shadow: 0 20px 60px rgba(15, 23, 42, 0.35);
+    color: var(--ink);
+}
+
+#exportDialog::backdrop {
+    background: rgba(15, 23, 42, 0.45);
+}
+
+#exportDialog h2 {
+    margin: 0;
+    font-size: 17px;
+}
+
+#exportDialog .hint {
+    margin: 4px 0 12px;
+}
+
+#exportDialog .field-label {
+    margin-top: 12px;
+}
+
+.field-label span {
+    font-weight: 400;
+    color: var(--muted);
+}
+
+.field-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+select.text-input {
+    background: #fff;
+}
+
+#exportDialog fieldset {
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.check {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin: 4px 16px 0 0;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.check input {
+    accent-color: var(--indigo);
+}
+
+.dialog-buttons {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 18px;
+}
+
+.dialog-buttons .primary-button {
+    width: auto;
+    margin: 0;
+    padding: 9px 18px;
+}
+
+.secondary-button {
+    padding: 9px 16px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: #fff;
+    color: var(--ink2);
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.secondary-button:hover {
+    background: var(--bg);
+}
+
 /* Sources */
 
 details {
