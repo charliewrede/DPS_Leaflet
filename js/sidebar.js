@@ -93,9 +93,10 @@ export function addStats(layers) {
 
     // Every layer in "Additional community layers", counting each layer
     // inside a group (e.g. each kind of recreation court)
-    const communityLayers = LAYER_LIST
+    const communityIds = LAYER_LIST
         .flatMap(section => section.community || [])
-        .reduce((total, item) => total + (item.group ? groupLayers(item.group).length : 1), 0);
+        .flatMap(item => item.group ? groupLayers(item.group).map(config => config.id) : [item]);
+    const communityPoints = communityIds.reduce((total, id) => total + count(layers[id]), 0);
 
     // The schools in a Top 5 layer, in the order of their numbers on the map
     const topFive = id => {
@@ -103,7 +104,9 @@ export function addStats(layers) {
         const rank = marker => Number((marker.options.icon.options.html.match(/>(\d+)</) || [])[1]);
         const items = layers[id].getLayers()
             .sort((a, b) => rank(a) - rank(b))
-            .map(marker => "<li>" + escapeText(marker.feature.properties.school_name) + "</li>")
+            // Each school next to its own marker from the map
+            .map(marker => "<li>" + marker.options.icon.options.html +
+                "<span>" + escapeText(marker.feature.properties.school_name) + "</span></li>")
             .join("");
         return '<div class="stat wide" style="border-left-color:#000">' +
             '<div class="l"><b>' + config.label + '</b></div><ol class="top-list">' + items + '</ol></div>';
@@ -112,7 +115,8 @@ export function addStats(layers) {
     document.getElementById("stats").innerHTML =
         stat(RISK_SCALE[0].color, count(layers.censusTracts), "<b>Census Tracts</b>") +
         stat("#1e3a8a", count(layers.schools), "<b>Schools</b>") +
-        stat(layerConfig("parks").style.color, communityLayers, "<b>Community Layers</b>") +
+        stat(layerConfig("parks").style.color, communityIds.length,
+            "<b>Community Layers</b> with " + communityPoints.toLocaleString() + " points") +
         topFive("traditionalSchools") +
         topFive("alternativeSchools");
 }

@@ -973,8 +973,7 @@ export const GROUPS = {
 export const LAYER_LIST = [
     {
         title: "Vulnerability and risk",
-        items: ["censusTracts", "schools", "traditionalSchools", "alternativeSchools"],
-        riskKey: true
+        items: ["censusTracts", "schools", "traditionalSchools", "alternativeSchools"]
     },
     {
         title: "Treatment",
