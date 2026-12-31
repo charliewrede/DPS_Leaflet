@@ -115,8 +115,8 @@ export function addStats(layers) {
     document.getElementById("stats").innerHTML =
         stat(RISK_SCALE[0].color, count(layers.censusTracts), "<b>Census Tracts</b>") +
         stat("#1e3a8a", count(layers.schools), "<b>Schools</b>") +
-        stat(layerConfig("parks").style.color, communityIds.length,
-            "<b>Community Layers</b> with " + communityPoints.toLocaleString() + " points") +
+        stat(layerConfig("parks").style.color, communityIds.length, "<b>Community Layers</b>") +
+        stat(layerConfig("parks").style.color, communityPoints, "<b>Community Points</b>") +
         topFive("traditionalSchools") +
         topFive("alternativeSchools");
 }
