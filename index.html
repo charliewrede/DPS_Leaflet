@@ -38,7 +38,7 @@
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 
     <!-- This map's own styles -->
-    <link rel="stylesheet" href="css/styles.css?v=14" />
+    <link rel="stylesheet" href="css/styles.css?v=15" />
 
     <!-- Version numbers: browsers keep old copies of these files for a while.
          After changing a css or js file, raise every "v=" number on this page
@@ -46,14 +46,14 @@
     <script type="importmap">
     {
         "imports": {
-            "./js/config.js": "./js/config.js?v=14",
-            "./js/descriptions.js": "./js/descriptions.js?v=14",
-            "./js/labels.js": "./js/labels.js?v=14",
-            "./js/layers.js": "./js/layers.js?v=14",
-            "./js/popups.js": "./js/popups.js?v=14",
-            "./js/search.js": "./js/search.js?v=14",
-            "./js/sidebar.js": "./js/sidebar.js?v=14",
-            "./js/export.js": "./js/export.js?v=14"
+            "./js/config.js": "./js/config.js?v=15",
+            "./js/descriptions.js": "./js/descriptions.js?v=15",
+            "./js/labels.js": "./js/labels.js?v=15",
+            "./js/layers.js": "./js/layers.js?v=15",
+            "./js/popups.js": "./js/popups.js?v=15",
+            "./js/search.js": "./js/search.js?v=15",
+            "./js/sidebar.js": "./js/sidebar.js?v=15",
+            "./js/export.js": "./js/export.js?v=15"
         }
     }
     </script>
@@ -66,10 +66,12 @@
         <aside id="side">
 
             <header>
-                <div class="kicker">Census tracts · Schools · Resources</div>
+                <div class="kicker">Drug Free Communities (DFC) Project</div>
                 <h1>Denver Social Vulnerability Map</h1>
                 <p>Social vulnerability by <b>census tract</b>, risk scores for <b>schools</b> serving
                     grades 6–12, and the treatment and community resources around them.</p>
+                <p class="intro-note">Look for schools where school risk and neighborhood
+                    vulnerability overlap, then use the nearby resources to guide planning.</p>
             </header>
 
             <section>
@@ -103,7 +105,21 @@
                     <summary>Sources</summary>
                     <ol id="sources" class="sources"></ol>
                 </details>
-                <div class="hint">Methods and limitations are under the ⓘ buttons in the layer list.</div>
+                <div class="hint">Methods and limitations are under the ⓘ buttons in the layer list.
+                    Every data set is free and open to the public.</div>
+            </section>
+
+            <section>
+                <h2>About this project</h2>
+                <p class="about-text">Built by <a href="https://www.tsrg.org/" target="_blank" rel="noopener">The
+                    Schreiber Research Group (TSRG)</a> for the Drug Free Communities (DFC) Coalition, to help
+                    decide where DFC prevention work can best support youth, including justice-engaged youth.</p>
+                <p class="about-text">Supported by the Office of National Drug Control Policy (ONDCP),
+                    administered through Generation Schools Network in partnership with Denver Public Schools.
+                    We gratefully acknowledge Colorado’s state and local data partners, whose public data made
+                    this map possible.</p>
+                <p class="about-text">The map uses no paid services and is built to be updated or expanded
+                    as new data comes out.</p>
             </section>
 
         </aside>
@@ -169,7 +185,7 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
     <!-- This map's own code. main.js loads the other js files itself. -->
-    <script type="module" src="js/main.js?v=14"></script>
+    <script type="module" src="js/main.js?v=15"></script>
 
 </body>
 

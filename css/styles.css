@@ -151,6 +151,25 @@ section h2 {
     color: var(--muted);
 }
 
+/* Header note and "About this project" */
+
+.intro-note {
+    margin-top: 8px;
+    padding: 8px 10px;
+    border-left: 3px solid var(--indigo);
+    border-radius: 4px;
+    background: var(--indigo-light, #eef2ff);
+    font-size: 12.5px;
+    color: var(--ink2);
+}
+
+.about-text {
+    margin: 0 0 8px;
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: var(--ink2);
+}
+
 /* Citywide figures */
 
 .stats {
