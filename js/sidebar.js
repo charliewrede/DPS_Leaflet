@@ -98,6 +98,10 @@ export function addStats(layers) {
         .flatMap(item => item.group ? groupLayers(item.group).map(config => config.id) : [item]);
     const communityPoints = communityIds.reduce((total, id) => total + count(layers[id]), 0);
 
+    // Every place on the map: schools, treatment facilities and the
+    // community layers. The Top 5 schools are already among the schools.
+    const totalPoints = count(layers.schools) + count(layers.sudFacilities) + communityPoints;
+
     // The schools in a Top 5 layer, in the order of their numbers on the map
     const topFive = id => {
         const config = layerConfig(id);
@@ -116,7 +120,7 @@ export function addStats(layers) {
         stat(RISK_SCALE[0].color, count(layers.censusTracts), "<b>Census Tracts</b>") +
         stat("#1e3a8a", count(layers.schools), "<b>Schools</b>") +
         stat(layerConfig("parks").style.color, communityIds.length, "<b>Community Layers</b>") +
-        stat(layerConfig("parks").style.color, communityPoints, "<b>Community Points</b>") +
+        stat(layerConfig("parks").style.color, totalPoints, "<b>Points on the Map</b>") +
         topFive("traditionalSchools") +
         topFive("alternativeSchools");
 }
