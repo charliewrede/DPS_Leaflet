@@ -91,10 +91,34 @@ export function addStats(layers) {
         '<div class="v">' + value.toLocaleString() + '</div>' +
         '<div class="l">' + label + '</div></div>';
 
+    // Every layer in "Additional community layers", counting each layer
+    // inside a group (e.g. each kind of recreation court)
+    const communityLayers = LAYER_LIST
+        .flatMap(section => section.community || [])
+        .reduce((total, item) => total + (item.group ? groupLayers(item.group).length : 1), 0);
+
+    // The schools in a Top 5 layer, in the order of their numbers on the map
+    const topFive = id => {
+        const config = layerConfig(id);
+        const rank = marker => Number((marker.options.icon.options.html.match(/>(\d+)</) || [])[1]);
+        const items = layers[id].getLayers()
+            .sort((a, b) => rank(a) - rank(b))
+            .map(marker => "<li>" + escapeText(marker.feature.properties.school_name) + "</li>")
+            .join("");
+        return '<div class="stat wide" style="border-left-color:#000">' +
+            '<div class="l"><b>' + config.label + '</b></div><ol class="top-list">' + items + '</ol></div>';
+    };
+
     document.getElementById("stats").innerHTML =
         stat(RISK_SCALE[0].color, count(layers.censusTracts), "<b>Census Tracts</b>") +
-        stat("#1e3a8a", count(layers.schools), "<b>Schools</b>");
+        stat("#1e3a8a", count(layers.schools), "<b>Schools</b>") +
+        stat(layerConfig("parks").style.color, communityLayers, "<b>Community Layers</b>") +
+        topFive("traditionalSchools") +
+        topFive("alternativeSchools");
 }
+
+const escapeText = text => String(text)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 
 // ============================================================================
