@@ -86,33 +86,14 @@ const count = layer => layer.getLayers().length;
 
 export function addStats(layers) {
 
-    const highest = RISK_SCALE[0];
-
-    const highScores = id => layers[id].getLayers().filter(layer =>
-        layer.feature.properties[layerConfig(id).scoreField] > highest.above
-    ).length;
-
-    const communityPlaces = LAYER_LIST
-        .flatMap(entry => entry.community
-            ? entry.community.flatMap(item =>
-                item.group ? groupLayers(item.group).map(config => config.id) : [item])
-            : [])
-        .reduce((total, id) => total + count(layers[id]), 0);
-
     const stat = (color, value, label) =>
         '<div class="stat" style="border-left-color:' + color + '">' +
         '<div class="v">' + value.toLocaleString() + '</div>' +
         '<div class="l">' + label + '</div></div>';
 
     document.getElementById("stats").innerHTML =
-        stat(highest.color, highScores("censusTracts"),
-            "of " + count(layers.censusTracts) + " census tracts have a <b>high SVI</b> (above " + highest.above + ")") +
-        stat("#1e3a8a", highScores("schools"),
-            "of " + count(layers.schools) + " schools have a <b>high SRI</b> (above " + highest.above + ")") +
-        stat(layerConfig("sudFacilities").color, count(layers.sudFacilities),
-            "<b>SUD treatment</b> facilities mapped") +
-        stat(layerConfig("parks").style.color, communityPlaces,
-            "places in the <b>community layers</b>");
+        stat(RISK_SCALE[0].color, count(layers.censusTracts), "<b>Census Tracts</b>") +
+        stat("#1e3a8a", count(layers.schools), "<b>Schools</b>");
 }
 
 
